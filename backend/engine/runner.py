@@ -223,6 +223,18 @@ def _normalize_entry(entry: Any) -> JsonDict:
     parameters = _parameters_from(values)
     test_id = str(values.get("test_id") or _default_test_id(raw_template))
     endpoint = values.get("endpoint") or parameters.get("endpoint")
+
+    if endpoint:
+        endpoint = str(endpoint).strip()
+        parts = endpoint.split(" ", 1)
+
+        if len(parts) == 2 and parts[0].upper() in {
+            "GET", "POST", "PUT", "PATCH", "DELETE"
+        }:
+            endpoint = parts[1].strip()
+
+    if not endpoint and template:
+        endpoint = _TEMPLATE_DEFAULTS[template]["endpoint"]
     if not endpoint and template:
         endpoint = _TEMPLATE_DEFAULTS[template]["endpoint"]
 

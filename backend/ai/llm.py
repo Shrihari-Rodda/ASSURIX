@@ -35,7 +35,7 @@ import httpx
 try:  # python-dotenv is optional; env vars also work without it.
     from dotenv import load_dotenv
 
-    load_dotenv()
+    load_dotenv(override=True)
 except Exception:  # pragma: no cover - dotenv missing is fine
     pass
 

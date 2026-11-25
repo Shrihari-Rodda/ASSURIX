@@ -77,11 +77,10 @@ def _ai_flags() -> tuple[bool, str]:
 def _ai_chat_fn(provider: str) -> Optional[Callable]:
     """Return ai.chat.chat_tools (anthropic) or chat_retrieval (others)."""
     try:
-        from backend.ai import chat as ai_chat
-        fn = (getattr(ai_chat, "chat_tools", None) if provider == "anthropic"
-              else getattr(ai_chat, "chat_retrieval", None))
-        return fn or getattr(ai_chat, "chat_retrieval", None) \
-            or getattr(ai_chat, "chat_tools", None)
+        from backend.ai.chat import chat_retrieval, chat_tools
+        if provider == "anthropic":
+            return chat_tools or chat_retrieval
+        return chat_retrieval or chat_tools
     except (ImportError, AttributeError):
         return None
 
@@ -202,6 +201,9 @@ def _coerce_tests(raw: Any) -> list[PlannedTest]:
                 out.append(item)
             elif isinstance(item, dict):
                 out.append(PlannedTest(**item))
+            elif hasattr(item, "model_dump"):
+                # P3's ai.planner.PlannedTest: same fields, different class.
+                out.append(PlannedTest(**item.model_dump()))
         except Exception:
             continue  # hallucinated template/endpoint -> dropped
     return out

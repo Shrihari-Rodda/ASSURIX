@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
 import { Skeleton, DemoTag, Notice, SyntheticTag } from "@/components/ui/feedback";
 import { buildReportDocument } from "@/services/report";
+import { ReportAssistantWidget } from "@/components/security/report-assistant-widget";
 import { formatDateTime } from "@/utils/format";
 import type { ReportDocument } from "@/types";
 
@@ -41,6 +42,13 @@ export default function ReportsPage() {
     queryKey: QUERY_KEYS.comparison(selectedScan?.linkedScanId ?? "", scanId ?? ""),
     queryFn: () => api.getComparison(selectedScan!.linkedScanId!, scanId!),
     enabled: !!selectedScan?.linkedScanId && !!scanId,
+    retry: 0,
+  });
+
+  const summaryQuery = useQuery({
+    queryKey: ["run-summary", scanId] as const,
+    queryFn: () => api.getRunSummary(scanId!),
+    enabled: !!scanId,
     retry: 0,
   });
 
@@ -137,6 +145,17 @@ export default function ReportsPage() {
 
           {/* Report Sections */}
           <div className="space-y-8">
+            {summaryQuery.data && (
+              <section className="space-y-2 rounded-xl border border-ai/30 bg-ai/5 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-bold text-ink">Executive summary</h2>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ai">
+                    {summaryQuery.data.aiGenerated ? "AI-generated" : "Deterministic summary"}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-ink">{summaryQuery.data.summary}</p>
+              </section>
+            )}
             {reportDoc.sections.map((sec) => (
               <section key={sec.key} className="space-y-3">
                 <h2 className="font-display text-base font-bold text-ink border-b border-hairline/60 pb-1">
@@ -159,6 +178,7 @@ export default function ReportsPage() {
           </div>
         </div>
       )}
+      {reportDoc && <ReportAssistantWidget scanId={scanId} />}
     </div>
   );
 }

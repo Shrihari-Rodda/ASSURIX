@@ -8,10 +8,10 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Bot, Download, FileSearch, RefreshCw, Send, Sparkles
+  Download, FileSearch, RefreshCw, Sparkles
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, isDemoMode } from "@/services";
+import { isDemoMode } from "@/services";
 import { useScans, useFindingsForScans } from "@/hooks/use-scans";
 import { PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -19,12 +19,12 @@ import { DataTable, type Column } from "@/components/ui/table";
 import { SeverityChip, StatusChip } from "@/components/ui/display";
 import { Segmented, Input, Select } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/overlay";
-import { CopyButton, DemoTag, Notice, AiTag } from "@/components/ui/feedback";
+import { CopyButton, DemoTag } from "@/components/ui/feedback";
+import { AiAnalyst } from "@/components/security/ai-analyst";
 import { CONTROL_BY_ID } from "@/data/catalog";
 import { useUrlParam } from "@/hooks/use-url-state";
 import { downloadText } from "@/utils/download";
-import { cn } from "@/utils/cn";
-import type { ChatMessage, Finding, Severity } from "@/types";
+import type { Finding, Severity } from "@/types";
 
 const SEVERITY_OPTIONS: { value: Severity; label: string; tone: string }[] = [
   { value: "Critical", label: "Critical", tone: "text-critical" },
@@ -33,160 +33,6 @@ const SEVERITY_OPTIONS: { value: Severity; label: string; tone: string }[] = [
   { value: "Low", label: "Low", tone: "text-low" },
   { value: "Info", label: "Info", tone: "text-ink-muted" },
 ];
-
-function AiAnalystDrawer({
-  open,
-  onOpenChange,
-  finding,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  finding: Finding | null;
-}) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const send = async (text: string) => {
-    if (!text.trim() || loading || !finding) return;
-    const userMsg: ChatMessage = {
-      id: `usr_${Date.now()}`,
-      role: "user",
-      content: text,
-      createdAt: new Date().toISOString(),
-      aiGenerated: false,
-      citedFindingIds: [],
-      templateFallback: false,
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setLoading(true);
-
-    try {
-      const resp = await api.chat(text, { scanId: finding.runId, findingId: finding.id }, [...messages, userMsg]);
-      const assistantMsg: ChatMessage = {
-        id: `ast_${Date.now()}`,
-        role: "assistant",
-        content: resp.content,
-        createdAt: new Date().toISOString(),
-        aiGenerated: true,
-        citedFindingIds: resp.citedFindingIds,
-        templateFallback: resp.templateFallback,
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch (err) {
-      const errorMsg: ChatMessage = {
-        id: `err_${Date.now()}`,
-        role: "assistant",
-        content: err instanceof Error ? `Failed: ${err.message}` : "Unable to reach analyst.",
-        createdAt: new Date().toISOString(),
-        aiGenerated: false,
-        citedFindingIds: [],
-        templateFallback: true,
-      };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const suggestions = [
-    `Explain the root cause of ${finding?.id}`,
-    `How to remediate this on ${finding?.endpoint}?`,
-    `What is the business impact?`,
-  ];
-
-  return (
-    <Drawer
-      open={open}
-      onOpenChange={onOpenChange}
-      title={
-        <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-ai" />
-          <span>AI Security Analyst</span>
-        </div>
-      }
-      subtitle={finding ? `Context: ${finding.id} · ${finding.title}` : undefined}
-      width="max-w-lg"
-    >
-      <div className="flex h-full flex-col p-4">
-        <Notice tone="info" className="mb-4">
-          <p className="font-semibold text-ink">Assistive Security Intelligence</p>
-          <p className="mt-0.5 text-ink-muted">
-            The AI analyst cannot create findings, alter severities, or override release decisions. All technical determinations originate strictly from authoritative backend rules.
-          </p>
-        </Notice>
-
-        <div className="flex-1 overflow-y-auto space-y-3 pb-4">
-          {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center">
-              <Bot size={28} className="text-ai opacity-70 mb-2" />
-              <p className="text-xs text-ink">Ask questions about this finding</p>
-              <p className="mt-1 text-2xs text-ink-muted">Defensive guidance, impact analysis, or verification procedures.</p>
-              <div className="mt-4 flex flex-col gap-1.5 w-full">
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => send(s)}
-                    className="rounded-[3px] border border-hairline bg-surface-1 px-3 py-2 text-left text-2xs text-ink hover:border-ai/40 hover:bg-surface-2 transition-colors"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            messages.map((m) => (
-              <div
-                key={m.id}
-                className={cn(
-                  "rounded-[4px] p-3 text-xs leading-relaxed",
-                  m.role === "user" ? "bg-surface-2 ml-6 text-ink" : "bg-surface-1 border border-hairline mr-6 text-ink-muted"
-                )}
-              >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase text-ink-muted">{m.role}</span>
-                  {m.aiGenerated && <AiTag label={m.templateFallback ? "Assurix Knowledge Engine" : "AI model"} />}
-                </div>
-                <p className="whitespace-pre-wrap text-ink">{m.content}</p>
-                {m.citedFindingIds.length > 0 && (
-                  <div className="mt-2 flex items-center gap-1 border-t border-hairline pt-1 text-[10px] font-mono text-accent">
-                    <span>Cited findings:</span>
-                    {m.citedFindingIds.map((cid) => (
-                      <span key={cid} className="underline">{cid}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-          {loading && (
-            <div className="flex items-center gap-2 p-3 text-2xs text-ink-muted">
-              <Sparkles size={12} className="animate-spin text-ai" /> Analyzing finding context…
-            </div>
-          )}
-        </div>
-
-        <form
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-          className="mt-auto flex items-center gap-2 border-t border-hairline pt-3"
-        >
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about this vulnerability…"
-            disabled={loading}
-            className="flex-1 text-xs"
-          />
-          <Button variant="ai" type="submit" disabled={!input.trim() || loading} iconOnly>
-            <Send size={13} />
-          </Button>
-        </form>
-      </div>
-    </Drawer>
-  );
-}
 
 export default function FindingsPage() {
   const [params, setParams] = useSearchParams();
@@ -532,11 +378,12 @@ export default function FindingsPage() {
         )}
       </Drawer>
 
-      {/* AI Analyst drawer */}
-      <AiAnalystDrawer
+      {/* Shared AI Analyst drawer */}
+      <AiAnalyst
         open={analystOpen}
         onOpenChange={setAnalystOpen}
-        finding={selectedFinding}
+        scanId={selectedFinding?.runId ?? null}
+        findingId={selectedFinding?.id ?? null}
       />
     </div>
   );

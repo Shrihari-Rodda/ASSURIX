@@ -21,6 +21,7 @@ import { Select } from "@/components/ui/form";
 import { formatDateTime } from "@/utils/format";
 import { downloadJson } from "@/utils/download";
 import { MANDATORY_CONTROLS } from "@/data/catalog";
+import { AiInsight } from "@/components/security/ai-insight";
 import type { GateState } from "@/types";
 
 export default function ReleaseGatePage() {
@@ -183,6 +184,11 @@ export default function ReleaseGatePage() {
             </div>
           </div>
         </motion.section>
+      </div>
+
+      {/* Ask AI why (assistive only) */}
+      <div className="px-8 pt-3 pb-1">
+        <AiInsight scanId={scanId} />
       </div>
 
       {/* Decision Rationale and Triggered Rules */}

@@ -66,6 +66,15 @@ export function FindingDetailsDrawer({
           <span className="flex flex-wrap items-center gap-2">
             <SeverityChip severity={finding.severity} size="sm" />
             <StatusChip status={finding.status} size="sm" />
+            {finding.aiTriage && (
+              <span
+                title="Advisory AI triage only — never alters severity or status"
+                className="inline-flex items-center gap-1 rounded-[3px] border border-ai/35 bg-ai/10 px-1.5 py-0.5 font-mono text-[10px] text-ai"
+              >
+                <Sparkles size={10} aria-hidden />
+                AI triage (advisory): {finding.aiTriage.startsWith("needs_human_review") ? "needs human review" : "likely real"}
+              </span>
+            )}
             <span className="font-mono text-2xs text-ink-muted">{finding.endpoint}</span>
             {isDemoMode() && <SyntheticTag />}
           </span>
@@ -114,6 +123,27 @@ export function FindingDetailsDrawer({
             </div>
 
             <div className="mt-5 flex flex-col gap-4">
+              {finding.aiExplanation ? (
+                <section className="rounded-[4px] border border-ai/35 bg-ai/10 px-4 py-3">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="micro-label text-ai">AI explanation</h3>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-ai">
+                      AI-generated
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-ink">{finding.aiExplanation}</p>
+                  {finding.aiTriage && (
+                    <p className="mt-2 font-mono text-[10px] text-ink-muted">
+                      Advisory triage: {finding.aiTriage}
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <section className="rounded-[4px] border border-hairline bg-surface-1 px-4 py-3">
+                  <h3 className="micro-label mb-1.5">Remediation summary</h3>
+                  <p className="text-xs leading-relaxed text-ink-muted">{finding.remediation}</p>
+                </section>
+              )}
               <section>
                 <h3 className="micro-label mb-1.5">Technical description</h3>
                 <p className="text-xs leading-relaxed text-ink">{finding.title}</p>

@@ -46,6 +46,8 @@ export function deriveFinding(raw: RawFinding): Finding {
     businessImpact: template?.impact ?? "See the finding title.",
     evidenceIds: [],
     paymentEndpoint: PAYMENT_PATHS.some((p) => raw.endpoint.includes(p)),
+    aiExplanation: raw.aiExplanation ? maskText(raw.aiExplanation) : undefined,
+    aiTriage: raw.aiTriage ? maskText(raw.aiTriage) : undefined,
   };
 }
 

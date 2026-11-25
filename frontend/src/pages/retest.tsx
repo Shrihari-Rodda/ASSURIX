@@ -201,6 +201,19 @@ export default function RetestPage() {
             />
           </div>
 
+          {/* Retest Narration */}
+          {compResult.narration && (
+            <div className="glass-card rounded-2xl p-5 border-t-4 border-t-ai">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="micro-label text-ai">Retest narration</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  {compResult.narrationAiGenerated ? "AI-generated" : "Summary"}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-ink">{compResult.narration}</p>
+            </div>
+          )}
+
           {/* Differential Findings Table */}
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="border-b border-hairline px-6 py-4 flex items-center justify-between">

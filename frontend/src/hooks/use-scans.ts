@@ -112,6 +112,31 @@ export function useDecisions(scanIds: string[]): {
 }
 
 /**
+ * Findings for several completed scans in one hook, used by DecisionTrendChart
+ * so each scan plots its own actual severity counts.
+ */
+export function useFindingsMap(scanIds: string[]): Record<string, Finding[]> {
+  const results = useQueries({
+    queries: scanIds.map((id) => ({
+      queryKey: QUERY_KEYS.findings(id),
+      queryFn: () => api.listFindings(id),
+      retry,
+      staleTime: 10_000,
+    })),
+  });
+  const key = scanIds.join("|");
+  return useMemo(() => {
+    const loaded: Record<string, Finding[]> = {};
+    results.forEach((r, i) => {
+      const id = scanIds[i];
+      if (!id || !r.data) return;
+      loaded[id] = r.data;
+    });
+    return loaded;
+  }, [results, key]);
+}
+
+/**
  * Fail-closed gate state for one scan (spec item 22). APPROVED is returned
  * only when the backend delivered an authoritative approval.
  */

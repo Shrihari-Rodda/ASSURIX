@@ -23,7 +23,7 @@ import { AnimatedNumber } from "@/components/ui/animated-counter";
 import { formatDateTime, formatDuration } from "@/utils/format";
 import { SEVERITY_ORDER } from "@/types";
 import { countSeverity, countTests } from "@/services/normalize";
-import { useDecisions } from "@/hooks/use-scans";
+import { useDecisions, useFindingsMap } from "@/hooks/use-scans";
 import type { Scan, SeverityCounts, GateState } from "@/types";
 import { cn } from "@/utils/cn";
 
@@ -82,7 +82,9 @@ export default function OverviewPage() {
 
   const retestPair = completed.length >= 2 ? { baseline: completed[1], candidate: completed[0] } : null;
 
-  const { loaded: decisions } = useDecisions(completed.slice(0, 8).map((s) => s.id));
+  const recentCompletedIds = completed.slice(0, 8).map((s) => s.id);
+  const { loaded: decisions } = useDecisions(recentCompletedIds);
+  const findingsByScan = useFindingsMap(recentCompletedIds);
 
   const executedControls = coverageQuery.data?.executedCount ?? 0;
   const totalControls = coverageQuery.data?.totalControls ?? 20;
@@ -391,11 +393,13 @@ export default function OverviewPage() {
             <DecisionTrendChart
               scans={completed.slice(0, 8).map((s) => {
                 const d = decisions[s.id];
+                const scanFindings = findingsByScan[s.id];
+                const scanCounts = scanFindings ? countSeverity(scanFindings) : counts;
                 return {
                   id: s.id,
                   label: `${s.id} · ${s.releaseVersion ?? ""}`,
                   result: d ? d.result : "pending",
-                  counts,
+                  counts: scanCounts,
                 };
               })}
             />

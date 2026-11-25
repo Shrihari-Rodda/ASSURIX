@@ -19,6 +19,7 @@ import { cn } from "@/utils/cn";
 import { spring, reducedTransition } from "@/utils/motion";
 import { SCAN_MODULES, type ModuleInfo } from "@/data/catalog";
 import { Tooltip } from "@/components/ui/overlay";
+import { PlanReview } from "@/components/security/plan-review";
 import type { CreateScanInput, ScanModule, ScanProfile, Project } from "@/types";
 
 const STEPS = ["Project & release", "Scope & profile", "Modules", "Review & confirm"] as const;
@@ -70,6 +71,13 @@ export default function NewScanPage() {
 
   const scansQuery = useQuery({ queryKey: QUERY_KEYS.scans, queryFn: () => api.listScans(), retry: 0, enabled: profile === "retest" });
   const completedScans = (scansQuery.data ?? []).filter((s) => s.status === "completed");
+
+  const planQuery = useQuery({
+    queryKey: ["project-plan", projectId] as const,
+    queryFn: () => api.createPlan(projectId),
+    enabled: step === 3 && !!projectId,
+    retry: 0,
+  });
 
   const projectOptions: SelectOption[] = projects.map((p) => ({ value: p.id, label: p.name, hint: p.targetUrl }));
   const releaseOptions: SelectOption[] = selectedProject?.releases.map((r) => ({ value: r.id, label: r.version })) ?? [];
@@ -201,6 +209,14 @@ export default function NewScanPage() {
         checked={authConfirmed}
         onCheckedChange={setAuthConfirmed}
         label="I confirm I am authorised to perform this security test within the specified scope and I understand the scan will send active probes to the target."
+      />
+      <PlanReview
+        plan={planQuery.data ?? null}
+        loading={planQuery.isLoading}
+        error={planQuery.isError ? (planQuery.error instanceof Error ? planQuery.error.message : "Failed to generate plan") : null}
+        starting={mutation.isPending}
+        authConfirmed={authConfirmed}
+        onStartScan={submit}
       />
       {demo && <SyntheticTag />}
     </div>,

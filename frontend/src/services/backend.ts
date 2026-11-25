@@ -30,9 +30,11 @@ import type {
   PlannedTest,
   PolicyDoc,
   Project,
+  ProjectPlanResult,
   RawFinding,
   Release,
   ReleaseDecision,
+  RunSummaryResult,
   Scan,
   ScanModule,
   ScanProfile,
@@ -225,14 +227,13 @@ async function listLogs(): Promise<string[]> {
   throw new EndpointUnconfirmedError("Run logs are not exposed by the backend");
 }
 
-async function getPlannedTests(scanId: string): Promise<{ tests: PlannedTest[]; audit: PlanAudit }> {
-  // TODO(confirm with backend): GET /runs/{id}/planned-tests response shape.
-  const raw = await request<unknown>(`/runs/${encodeURIComponent(scanId)}/planned-tests`);
-  const camel = toCamel(raw);
-  const body = isObj(camel) ? camel : null;
-  const items = Array.isArray(camel) ? camel : body ? pick(body, "tests", "plannedTests", "plan", "items") : null;
-  if (!Array.isArray(items)) throw new ContractViolationError("GET /runs/{id}/planned-tests did not return a list of tests.");
+function mapPlanSource(raw: unknown, baselineFlag: unknown): PlannedTest["source"] {
+  if (raw === "ai" || raw === "ai_plan") return "ai_plan";
+  if (raw === "baseline" || baselineFlag === true) return "baseline";
+  return "rule";
+}
 
+function mapPlannedTestList(items: unknown[]): PlannedTest[] {
   const tests: PlannedTest[] = [];
   for (const item of items) {
     const o = camelled(item);
@@ -244,9 +245,21 @@ async function getPlannedTests(scanId: string): Promise<{ tests: PlannedTest[]; 
       endpoint: str(pick(o, "endpoint", "path", "target")) ?? "",
       control: controlParsed.success ? controlParsed.data : null,
       reason: str(pick(o, "reason", "why", "justification")) ?? "",
-      source: pick(o, "source") === "baseline" || pick(o, "baseline") === true ? "baseline" : "ai_plan",
+      source: mapPlanSource(pick(o, "source"), pick(o, "baseline")),
     });
   }
+  return tests;
+}
+
+async function getPlannedTests(scanId: string): Promise<{ tests: PlannedTest[]; audit: PlanAudit }> {
+  // TODO(confirm with backend): GET /runs/{id}/planned-tests response shape.
+  const raw = await request<unknown>(`/runs/${encodeURIComponent(scanId)}/planned-tests`);
+  const camel = toCamel(raw);
+  const body = isObj(camel) ? camel : null;
+  const items = Array.isArray(camel) ? camel : body ? pick(body, "tests", "plannedTests", "plan", "items") : null;
+  if (!Array.isArray(items)) throw new ContractViolationError("GET /runs/{id}/planned-tests did not return a list of tests.");
+
+  const tests = mapPlannedTestList(items);
   const dropped = listOf(body ? pick(body, "dropped", "droppedEndpoints", "rejected") : []).flatMap((d) => {
     const o = camelled(d);
     return [{ endpoint: (o ? str(pick(o, "endpoint", "path")) : str(d)) ?? "", reason: (o ? str(pick(o, "reason")) : null) ?? "Not present in the OpenAPI spec." }];
@@ -419,7 +432,15 @@ async function getComparison(baselineScanId: string, candidateScanId: string): P
   }
   const entries = mapDiff(raw, fa, fb);
   if (!entries) return fallback;
-  return { comparison: { ...buildComparison(baselineScanId, fa, candidateScanId, fb, prior), findings: entries }, source: "backend" };
+  const diffObj = camelled(raw);
+  const narration = diffObj ? str(pick(diffObj, "narration")) ?? undefined : undefined;
+  const narrationAiGenerated = diffObj ? pick(diffObj, "narrationAiGenerated") === true : false;
+  return {
+    comparison: { ...buildComparison(baselineScanId, fa, candidateScanId, fb, prior), findings: entries },
+    source: "backend",
+    narration,
+    narrationAiGenerated,
+  };
 }
 
 /* ---------------- projects ---------------- */
@@ -499,6 +520,18 @@ async function getSpec(projectId: string): Promise<string | null> {
   return readProjectMeta()[projectId]?.specText ?? null;
 }
 
+async function createPlan(projectId: string): Promise<ProjectPlanResult> {
+  const raw = await request<unknown>(`/projects/${encodeURIComponent(projectId)}/plan`, { method: "POST" });
+  const body = camelled(raw);
+  const items = body ? listOf(pick(body, "tests", "plannedTests", "plan")) : [];
+  return {
+    projectId,
+    source: body && pick(body, "source") === "ai" ? "ai" : "fallback",
+    note: body ? str(pick(body, "note")) : null,
+    tests: mapPlannedTestList(items),
+  };
+}
+
 /* ---------------- inventory, reports, policy ---------------- */
 
 async function getInventory(scanId: string): Promise<ApiEndpoint[]> {
@@ -509,6 +542,17 @@ async function getInventory(scanId: string): Promise<ApiEndpoint[]> {
 
 async function getReportUrl(scanId: string, fmt: "html" | "pdf"): Promise<string | null> {
   return `${apiBaseUrl()}/runs/${encodeURIComponent(scanId)}/report?fmt=${fmt}`;
+}
+
+async function getRunSummary(scanId: string): Promise<RunSummaryResult> {
+  const raw = await request<unknown>(`/runs/${encodeURIComponent(scanId)}/summary`);
+  const body = camelled(raw);
+  const summary = body ? str(pick(body, "summary")) : null;
+  if (!summary) throw new ContractViolationError("GET /runs/{id}/summary did not return a summary.");
+  return {
+    summary,
+    aiGenerated: body ? pick(body, "aiGenerated") === true : false,
+  };
 }
 
 async function getPolicy(): Promise<PolicyDoc> {
@@ -529,11 +573,13 @@ async function updatePolicy(rawJson: string): Promise<PolicyDoc> {
 
 async function chat(question: string, context: ChatContext, history: ChatMessage[]): Promise<ChatAnswer> {
   // TODO(confirm with backend): POST /chat request and response shape.
+  const runIdValue =
+    context.scanId && /^\d+$/.test(context.scanId) ? Number(context.scanId) : context.scanId;
   const raw = await request<unknown>("/chat", {
     method: "POST",
     body: {
       question,
-      run_id: context.scanId,
+      run_id: runIdValue,
       finding_id: context.findingId,
       history: history.slice(-8).map((m) => ({ role: m.role, content: m.content })),
     },
@@ -543,8 +589,14 @@ async function chat(question: string, context: ChatContext, history: ChatMessage
   if (!content) throw new ContractViolationError("POST /chat response has no answer text.");
   const cited = listOf(c && pick(c, "citedFindingIds", "citations", "citedFindings", "findingIds")).map((x) => (isObj(toCamel(x)) ? str(pick(toCamel(x) as Obj, "id")) : str(x)) ?? "");
   const mentioned = content.match(/\bF-\d+\b/g) ?? [];
-  const fallbackFlag = c ? pick(c, "templateFallback", "fallback") === true || pick(c, "aiGenerated") === false : false;
-  const answer = chatAnswerSchema.safeParse({ content, citedFindingIds: [...new Set([...cited, ...mentioned])].filter((id) => /^F-\d+$/.test(id)), templateFallback: fallbackFlag });
+  const aiGenerated = c ? pick(c, "aiGenerated") === true : false;
+  const fallbackFlag = !aiGenerated || (c ? pick(c, "templateFallback", "fallback") === true : false);
+  const answer = chatAnswerSchema.safeParse({
+    content,
+    citedFindingIds: [...new Set([...cited, ...mentioned])].filter((id) => /^F-\d+$/.test(id)),
+    aiGenerated: aiGenerated && !fallbackFlag,
+    templateFallback: fallbackFlag,
+  });
   if (!answer.success) throw new ContractViolationError("POST /chat response failed validation.");
   return answer.data;
 }
@@ -574,6 +626,7 @@ export const backendApi: AssurixApi = {
   addReleaseLabel,
   archiveProject,
   getSpec,
+  createPlan,
   listScans,
   getScan,
   createScan,
@@ -587,6 +640,7 @@ export const backendApi: AssurixApi = {
   getComparison,
   getInventory,
   getReportUrl,
+  getRunSummary,
   getPolicy,
   updatePolicy,
   chat,

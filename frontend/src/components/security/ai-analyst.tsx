@@ -63,7 +63,7 @@ export function AiAnalyst({
           role: "assistant",
           content: answer.content,
           createdAt: now,
-          aiGenerated: true,
+          aiGenerated: answer.aiGenerated,
           citedFindingIds: answer.citedFindingIds,
           templateFallback: answer.templateFallback,
         },
@@ -156,7 +156,7 @@ export function AiAnalyst({
                     <div className="mb-1.5 flex items-center gap-2">
                       <Bot size={12} className="text-ai" aria-hidden />
                       <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C4B5FD]">
-                        AI-generated{m.templateFallback ? " · template fallback" : ""}
+                        {m.aiGenerated ? "AI-generated" : "Automated answer (AI unavailable)"}
                       </span>
                       <CopyButton value={m.content} className="ml-auto" />
                     </div>

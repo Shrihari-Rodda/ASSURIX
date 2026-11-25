@@ -80,12 +80,15 @@ export const rawFindingSchema = z.object({
   request: requestSchema,
   response: responseSchema,
   timestamp: z.string().catch(""),
+  aiExplanation: z.string().nullish().transform((v) => v ?? undefined),
+  aiTriage: z.string().nullish().transform((v) => v ?? undefined),
 });
 
 export const chatAnswerSchema = z
   .object({
     content: z.string().min(1),
     citedFindingIds: z.array(z.string()).default([]),
+    aiGenerated: z.boolean().default(false),
     templateFallback: z.boolean().default(false),
   })
   .strip();

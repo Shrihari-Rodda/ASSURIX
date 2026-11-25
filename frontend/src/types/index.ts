@@ -152,6 +152,8 @@ export interface RawFinding {
   request: RedactedHttpRequest | null;
   response: RedactedHttpResponse | null;
   timestamp: string;
+  aiExplanation?: string;
+  aiTriage?: string;
 }
 
 export interface Finding extends RawFinding {
@@ -231,8 +233,20 @@ export interface PlannedTest {
   /** null when the planner returned a control outside the 20-control catalog. */
   control: ControlId | null;
   reason: string;
-  /** "baseline" tests always run; "ai_plan" tests came from the OpenAPI planner. */
-  source: "baseline" | "ai_plan";
+  /** "baseline" tests always run; "ai_plan" came from the AI planner; "rule" from deterministic heuristics. */
+  source: "baseline" | "ai_plan" | "rule";
+}
+
+export interface ProjectPlanResult {
+  projectId: string;
+  source: "ai" | "fallback";
+  note: string | null;
+  tests: PlannedTest[];
+}
+
+export interface RunSummaryResult {
+  summary: string;
+  aiGenerated: boolean;
 }
 
 export interface PlanAudit {
@@ -332,6 +346,7 @@ export interface ChatMessage {
 export interface ChatAnswer {
   content: string;
   citedFindingIds: string[];
+  aiGenerated: boolean;
   templateFallback: boolean;
 }
 

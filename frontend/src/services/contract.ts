@@ -31,8 +31,10 @@ import type {
   PlannedTest,
   PolicyDoc,
   Project,
+  ProjectPlanResult,
   Release,
   ReleaseDecision,
+  RunSummaryResult,
   Scan,
 } from "@/types";
 
@@ -45,6 +47,8 @@ export interface ComparisonResult {
   comparison: Comparison;
   /** "backend" = GET /runs/{a}/diff/{b}; "client" = computed from stored findings. */
   source: "backend" | "client";
+  narration?: string;
+  narrationAiGenerated?: boolean;
 }
 
 export interface ProjectList {
@@ -67,6 +71,7 @@ export interface AssurixApi {
   archiveProject(projectId: string): Promise<void>;
   /** Uploaded OpenAPI document text, or null when none was uploaded. */
   getSpec(projectId: string): Promise<string | null>;
+  createPlan(projectId: string): Promise<ProjectPlanResult>;
 
   // ---- scans (backend "runs") ----
   listScans(): Promise<Scan[]>;
@@ -93,6 +98,7 @@ export interface AssurixApi {
   // ---- reports ----
   /** Direct backend report URL, or null when the backend cannot serve that format. */
   getReportUrl(scanId: string, fmt: "html" | "pdf"): Promise<string | null>;
+  getRunSummary(scanId: string): Promise<RunSummaryResult>;
 
   // ---- policy ----
   getPolicy(): Promise<PolicyDoc>;

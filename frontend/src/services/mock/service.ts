@@ -23,8 +23,10 @@ import type {
   PlannedTest,
   PolicyDoc,
   Project,
+  ProjectPlanResult,
   Release,
   ReleaseDecision,
+  RunSummaryResult,
   Scan,
 } from "@/types";
 import { ApiError } from "@/types";
@@ -73,7 +75,7 @@ function decisionOrThrow(state: DemoState, id: string): ReleaseDecision {
 /* ------------------------------------------------------------------ */
 
 const cite = (text: string): string[] => [...new Set(text.match(/\bF-\d+\b/g) ?? [])];
-const answer = (content: string): ChatAnswer => ({ content, citedFindingIds: cite(content), templateFallback: true });
+const answer = (content: string): ChatAnswer => ({ content, citedFindingIds: cite(content), aiGenerated: false, templateFallback: true });
 const list = (ids: string[]): string => (ids.length > 0 ? ids.join(", ") : "none");
 const word = (r: "approved" | "blocked") => (r === "approved" ? "GO" : "NO-GO");
 
@@ -227,6 +229,16 @@ export const mockApi: AssurixApi = {
     return state.specs[projectId] ?? (projectId === DEMO_PROJECT_ID ? FIXTURE_SPEC : null);
   },
 
+  async createPlan(projectId: string): Promise<ProjectPlanResult> {
+    await latency();
+    return {
+      projectId,
+      source: "fallback",
+      note: "Demo mode: using deterministic synthetic test plan.",
+      tests: PLANNED_TESTS,
+    };
+  },
+
   async listScans(): Promise<Scan[]> {
     await latency();
     return loadState().scans;
@@ -338,9 +350,15 @@ export const mockApi: AssurixApi = {
     const baseline = requireScan(state, baselineScanId);
     requireScan(state, candidateScanId);
     const prior = baseline.linkedScanId ? (state.findings[baseline.linkedScanId] ?? []) : [];
+    const comparison = buildComparison(baselineScanId, state.findings[baselineScanId] ?? [], candidateScanId, state.findings[candidateScanId] ?? [], prior);
+    const tally = countResolutions(comparison.findings);
+    const oldRes = state.decisions[baselineScanId]?.result === "approved" ? "GO" : "NO-GO";
+    const newRes = state.decisions[candidateScanId]?.result === "approved" ? "GO" : "NO-GO";
     return {
-      comparison: buildComparison(baselineScanId, state.findings[baselineScanId] ?? [], candidateScanId, state.findings[candidateScanId] ?? [], prior),
+      comparison,
       source: "client",
+      narration: `Retest: ${tally.resolved} fixed, ${tally.persistent} still open, ${tally.new + tally.reopened} new. Decision changed from ${oldRes} to ${newRes}.`,
+      narrationAiGenerated: false,
     };
   },
 
@@ -355,6 +373,19 @@ export const mockApi: AssurixApi = {
   async getReportUrl(): Promise<string | null> {
     await latency();
     return null; // No backend in demo mode: reports are assembled and downloaded by the web client.
+  },
+
+  async getRunSummary(scanId: string): Promise<RunSummaryResult> {
+    await latency();
+    const state = loadState();
+    requireScan(state, scanId);
+    const cov = coverageOf(state, scanId);
+    const decision = state.decisions[scanId];
+    const verdict = decision ? (decision.result === "approved" ? "GO" : "NO-GO") : "PENDING";
+    return {
+      summary: `${cov.summary} The release decision is ${verdict}${decision?.reasons[0] ? `: ${decision.reasons[0]}` : "."}`,
+      aiGenerated: false,
+    };
   },
 
   async getPolicy(): Promise<PolicyDoc> {

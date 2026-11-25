@@ -7,6 +7,7 @@ imports; the backend starts and serves even when they are missing and
 returns HTTP 501 where a missing module is truly required (run execution).
 """
 
+import json
 import os
 from collections import Counter
 from contextlib import asynccontextmanager
@@ -37,7 +38,12 @@ app = FastAPI(title="Assurix", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -74,6 +80,32 @@ def _ai_flags() -> tuple[bool, str]:
         return False, ""
 
 
+def _ai_status() -> dict:
+    """Last observed AI availability from ai.llm (no live call)."""
+    try:
+        from backend.ai import llm
+        status = llm.last_status()
+        return {
+            "ai_available": status.get("available"),
+            "ai_model": status.get("model_used") or getattr(llm, "MODEL", ""),
+            "ai_last_error": status.get("error"),
+            "ai_checked_at": status.get("checked_at"),
+        }
+    except (ImportError, AttributeError):
+        return {"ai_available": None, "ai_model": "", "ai_last_error": None,
+                "ai_checked_at": None}
+
+
+def _ai_config_error() -> Optional[str]:
+    """Clear AI configuration problem (missing key etc.), or None."""
+    try:
+        from backend.ai import llm
+        fn = getattr(llm, "config_error", None)
+        return fn() if callable(fn) else None
+    except (ImportError, AttributeError):
+        return None
+
+
 def _ai_chat_fn(provider: str) -> Optional[Callable]:
     """Return ai.chat.chat_tools (anthropic) or chat_retrieval (others)."""
     try:
@@ -92,6 +124,33 @@ def _allowed_hosts() -> set[str]:
     """Target host allowlist from ALLOWED_HOSTS (default localhost only)."""
     raw = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1")
     return {h.strip().lower() for h in raw.split(",") if h.strip()}
+
+
+def _normalize_spec(p: ProjectIn) -> None:
+    """Resolve p.spec to a dict: parse text, or fetch the target's /openapi.json."""
+    spec = p.spec
+    if isinstance(spec, str) and spec.strip():
+        try:
+            spec = json.loads(spec)
+        except json.JSONDecodeError:
+            try:
+                import yaml
+                spec = yaml.safe_load(spec)
+            except Exception as exc:
+                raise HTTPException(422, f"spec is not valid JSON or YAML: {exc}")
+    if not isinstance(spec, dict) or not spec.get("paths"):
+        # No usable spec supplied: fetch the target's own OpenAPI document.
+        try:
+            import requests
+            resp = requests.get(p.base_url.rstrip("/") + "/openapi.json", timeout=5)
+            resp.raise_for_status()
+            spec = resp.json()
+        except Exception as exc:
+            raise HTTPException(
+                422, "No OpenAPI spec supplied and the target's /openapi.json "
+                     f"could not be fetched ({type(exc).__name__}). "
+                     "Upload a spec file or start the target first.")
+    p.spec = spec
 
 
 def _validate_target(p: ProjectIn) -> None:
@@ -188,9 +247,9 @@ def _fallback_plan(spec: dict) -> list[PlannedTest]:
                     "Baseline security configuration check", "baseline"
                 )
 
-            if _needs_auth(spec, path_item):
+            if _needs_auth(spec, path_item) and "{" not in path:
                 add(
-                    "auth_missing_token", endpoint, "API2",
+                    "auth_missing_token", f"GET {path}", "API2",
                     "Endpoint declares a security requirement", "baseline"
                 )
 
@@ -225,23 +284,56 @@ def _fallback_plan(spec: dict) -> list[PlannedTest]:
             "baseline"
         )
 
+    for path in sorted(paths):
+        path_item = paths[path]
+        if not isinstance(path_item, dict):
+            continue
+        get_op = path_item.get("get")
+        if isinstance(get_op, dict) and get_op.get("parameters"):
+            add(
+                "injection_probe", f"GET {path}", "A05",
+                "Endpoint takes a query input", "rule"
+            )
+
+    add(
+        "undocumented_endpoint", "GET /debug/config", "API9",
+        "Probe for undocumented or debug endpoints", "baseline"
+    )
+
     return tests
 
 
 def _coerce_tests(raw: Any) -> list[PlannedTest]:
     """Validate planner output against the whitelist; drop invalid entries."""
+    method_by_template = {
+        "bola_swap_id": {"GET"},
+        "bfla_role_swap": {"GET"},
+        "auth_missing_token": {"GET"},
+        "rate_limit_burst": {"POST"},
+        "mass_assignment": {"PUT", "PATCH"},
+        "injection_probe": {"GET"},
+        "security_headers": {"GET", "POST", "PUT", "PATCH"},
+        "undocumented_endpoint": {"GET"},
+    }
     out: list[PlannedTest] = []
     for item in raw or []:
         try:
             if isinstance(item, PlannedTest):
-                out.append(item)
+                test = item
             elif isinstance(item, dict):
-                out.append(PlannedTest(**item))
+                test = PlannedTest(**item)
             elif hasattr(item, "model_dump"):
                 # P3's ai.planner.PlannedTest: same fields, different class.
-                out.append(PlannedTest(**item.model_dump()))
+                test = PlannedTest(**item.model_dump())
+            else:
+                continue
         except Exception:
             continue  # hallucinated template/endpoint -> dropped
+        method = test.endpoint.split(" ", 1)[0].upper()
+        allowed = method_by_template.get(test.template)
+        if allowed and method not in allowed:
+            continue  # template cannot execute against this method
+        out.append(test)
     return out
 
 
@@ -251,14 +343,30 @@ def _coerce_tests(raw: Any) -> list[PlannedTest]:
 def _execute_run(rid: int, plan: list[dict], base_url: str, creds: dict,
                  run_plan_fn: Callable) -> None:
     """Background worker: run the plan, store findings, decide, complete."""
+    saved = {"count": 0}
+
+    def _on_result(done: int, total: int, res: dict) -> None:
+        db.save_finding(rid, res)
+        saved["count"] += 1
+        db.set_run_status(
+            rid, "running",
+            message=f"Completed {done}/{total}: {res.get('test_id', 'test')}",
+        )
+
     try:
-        results = run_plan_fn(plan, base_url, creds) or []
-        for res in results:
-            db.save_finding(rid, res)
+        try:
+            results = run_plan_fn(plan, base_url, creds, on_result=_on_result) or []
+        except TypeError:
+            results = run_plan_fn(plan, base_url, creds) or []
+        if saved["count"] == 0:
+            for res in results:
+                db.save_finding(rid, res)
         findings = db.get_findings(rid)
         cov = coverage_mod.compute_coverage(
             findings, db.load_planned_tests(rid, is_run=True))
         decision = rules.decide(findings, cov, db.load_policy())
+        if (db.get_run(rid) or {}).get("status") == "cancelled":
+            return
         db.save_decision(rid, decision)
         db.set_run_status(rid, "complete")
     except Exception as exc:  # keep the failure visible on the run itself
@@ -278,14 +386,33 @@ def health() -> dict:
         "engine_available": _engine_runner() is not None,
         "ai_enabled": ai_enabled,
         "ai_provider": provider,
+        "ai_config_error": _ai_config_error(),
+        **_ai_status(),
     }
+
+
+@app.post("/ai/test")
+def ai_test() -> dict:
+    """Explicit minimal provider connectivity check (real request)."""
+    try:
+        from backend.ai import llm
+        return llm.test_connection()
+    except (ImportError, AttributeError):
+        return {"ok": False, "error": "AI module is not available"}
 
 
 @app.post("/projects")
 def create_project(p: ProjectIn) -> dict:
     """Create a project. Credentials are stored, never echoed back."""
+    _normalize_spec(p)
     _validate_target(p)
     return {"id": db.save_project(p)}
+
+
+@app.get("/projects")
+def list_projects() -> dict:
+    """All projects (public info only, no credentials)."""
+    return {"projects": db.list_projects()}
 
 
 @app.get("/projects/{pid}")
@@ -295,6 +422,46 @@ def get_project(pid: int) -> dict:
     if project is None:
         raise HTTPException(404, f"Project {pid} not found")
     return project
+
+
+@app.put("/projects/{pid}")
+def update_project(pid: int, p: ProjectIn) -> dict:
+    """Update a project's target, spec and credentials."""
+    _normalize_spec(p)
+    _validate_target(p)
+    if not db.update_project(pid, p):
+        raise HTTPException(404, f"Project {pid} not found")
+    return {"id": pid, "updated": True}
+
+
+@app.delete("/projects/{pid}")
+def delete_project(pid: int) -> dict:
+    """Delete a project and all of its runs and findings."""
+    if not db.delete_project(pid):
+        raise HTTPException(404, f"Project {pid} not found")
+    return {"id": pid, "deleted": True}
+
+
+@app.get("/runs")
+def list_runs() -> dict:
+    """Recent runs across projects for the dashboard."""
+    return {"runs": db.list_runs()}
+
+
+@app.get("/dashboard")
+def dashboard() -> dict:
+    """Real aggregate counts from stored projects, runs and findings."""
+    projects = db.list_projects()
+    runs = db.list_runs(limit=200)
+    return {
+        "total_projects": len(projects),
+        "total_runs": len(runs),
+        "failed_checks": sum(r["failed"] for r in runs),
+        "passed_checks": sum(r["passed"] for r in runs),
+        "error_checks": sum(r["errors"] for r in runs),
+        "high_critical_findings": sum(r["high_critical"] for r in runs),
+        "recent_runs": runs[:10],
+    }
 
 
 @app.post("/projects/{pid}/plan")
@@ -312,14 +479,27 @@ def create_plan(pid: int) -> dict:
         try:
             tests = _coerce_tests(planner(spec))
             if tests:
-                source = "ai"
+                # The planner itself falls back to rules when AI is off;
+                # label the source by who actually proposed the tests.
+                source = "ai" if any(t.source == "ai" for t in tests) else "fallback"
         except Exception as exc:
-            note = f"AI planner failed ({exc}); used rule-based fallback."
+            note = f"AI planner failed ({type(exc).__name__}); used rule-based fallback."
     if not tests:
         tests = _fallback_plan(spec)
         source = "fallback"
     if note is None and source == "fallback":
-        note = "AI planner not available; used rule-based fallback."
+        cfg_error = _ai_config_error()
+        if cfg_error:
+            note = f"AI unavailable ({cfg_error}); used rule-based fallback."
+        elif _ai_status().get("ai_last_error"):
+            note = (
+                f"AI planning failed ({_ai_status()['ai_last_error']}); "
+                "used rule-based fallback."
+            )
+        elif not _ai_flags()[0]:
+            note = "AI is disabled; used rule-based fallback."
+        else:
+            note = "AI planner returned no usable tests; used rule-based fallback."
 
     db.save_planned_tests(pid, tests, is_run=False)
     return {"project_id": pid, "source": source, "note": note,
@@ -345,9 +525,10 @@ def create_run(r: RunIn, background: BackgroundTasks) -> dict:
                  "call POST /projects/{id}/plan first.")
     rid = db.create_run(r.project_id, r.previous_run_id)
     db.save_planned_tests(rid, plan, is_run=True)
+    creds = r.credentials or db.credentials(r.project_id)
     background.add_task(
         _execute_run, rid, [t.model_dump() for t in plan],
-        db.project_base(r.project_id) or "", db.credentials(r.project_id),
+        db.project_base(r.project_id) or "", creds,
         run_plan_fn)
     return {"run_id": rid, "status": "running"}
 
@@ -361,6 +542,10 @@ def get_run(rid: int) -> dict:
     counts = Counter(f.severity for f in db.get_findings(rid))
     severity_counts = {sev: counts.get(sev, 0)
                        for sev in ("Critical", "High", "Medium", "Low", "Info")}
+    planned = len(db.load_planned_tests(rid, is_run=True))
+    done = sum(severity_counts.values())
+    percent = 100 if run["status"] == "complete" else (
+        round(100 * done / planned) if planned else 0)
     return {
         "run_id": rid,
         "project_id": run["project_id"],
@@ -368,6 +553,9 @@ def get_run(rid: int) -> dict:
         "status": run["status"],
         "message": run["message"],
         "created_at": run["created_at"],
+        "base_url": db.project_base(run["project_id"]),
+        "progress": {"percent": percent, "tests_done": done,
+                     "tests_total": planned},
         "decision": db.get_decision(rid),
         "severity_counts": severity_counts,
     }
@@ -478,18 +666,127 @@ def chat(c: ChatIn) -> dict:
     if db.get_run(c.run_id) is None:
         raise HTTPException(404, f"Run {c.run_id} not found")
     enabled, provider = _ai_flags()
+    ai_note: Optional[str] = None
     if enabled:
-        chat_fn = _ai_chat_fn(provider)
-        if chat_fn is not None:
-            try:
-                answer = chat_fn(c.question, c.run_id, c.history)
-                if isinstance(answer, str) and answer.strip():
-                    return {"answer": answer.strip(), "ai_generated": True}
-            except Exception:
-                pass  # fall through to the deterministic answer
+        cfg_error = _ai_config_error()
+        if cfg_error:
+            ai_note = f"AI unavailable ({cfg_error}); deterministic answer shown."
+        else:
+            chat_fn = _ai_chat_fn(provider)
+            if chat_fn is not None:
+                try:
+                    answer = chat_fn(c.question, c.run_id, c.history)
+                    if isinstance(answer, str) and answer.strip():
+                        return {"answer": answer.strip(), "ai_generated": True}
+                    ai_note = "AI returned no answer; deterministic answer shown."
+                except Exception as exc:
+                    ai_note = (
+                        f"AI provider failed ({type(exc).__name__}); "
+                        "deterministic answer shown."
+                    )
     ctx = db.build_context(c.run_id)
-    return {"answer": _deterministic_answer(c.run_id, ctx),
-            "ai_generated": False}
+    answer = _deterministic_answer(c.run_id, ctx)
+    try:
+        from backend.ai.chat import answer_from_findings
+        findings = [f.model_dump() for f in db.get_findings(c.run_id)]
+        answer = answer_from_findings(c.question, findings, ctx.get("decision"))
+    except Exception:
+        pass  # keep the run-level deterministic answer
+    if ai_note:
+        answer = ai_note + "\n" + answer
+    return {"answer": answer, "ai_generated": False}
+
+
+@app.get("/projects/{pid}/spec")
+def get_project_spec(pid: int) -> dict:
+    """The stored OpenAPI spec for a project (for inventory views)."""
+    if db.get_project(pid) is None:
+        raise HTTPException(404, f"Project {pid} not found")
+    return db.load_spec(pid)
+
+
+@app.get("/runs/{rid}/summary")
+def get_run_summary(rid: int) -> dict:
+    """Deterministic run summary built only from stored findings."""
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, f"Run {rid} not found")
+    findings = db.get_findings(rid)
+    decision = db.get_decision(rid) or {}
+    failed = [f for f in findings if f.status == "failed"]
+    passed = [f for f in findings if f.status == "passed"]
+    errored = [f for f in findings if f.status == "error"]
+    lines = [
+        f"Run {rid} executed {len(findings)} checks: "
+        f"{len(passed)} passed, {len(failed)} failed, {len(errored)} errored.",
+        f"Release decision: {decision.get('decision', 'pending')}.",
+    ]
+    lines.extend(decision.get("reasons") or [])
+    if failed:
+        lines.append("Failed: " + ", ".join(
+            f"{f.id} ({f.severity}, {f.endpoint})" for f in failed))
+    return {"summary": "\n".join(lines), "ai_generated": False}
+
+
+@app.get("/runs/{rid}/logs")
+def get_run_logs(rid: int) -> dict:
+    """Real stored run progress lines (status message + finding verdicts)."""
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, f"Run {rid} not found")
+    logs = [f"Run {rid} status: {run['status']}"]
+    if run.get("message"):
+        logs.append(str(run["message"]))
+    for f in db.get_findings(rid):
+        logs.append(f"{f.test_id} {f.endpoint} -> {f.status} ({f.severity})")
+    return {"run_id": rid, "logs": logs}
+
+
+@app.post("/runs/{rid}/cancel")
+def cancel_run(rid: int) -> dict:
+    """Mark a running run cancelled; execution stops before any decision."""
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, f"Run {rid} not found")
+    if run["status"] in ("complete", "failed", "cancelled"):
+        return {"run_id": rid, "status": run["status"]}
+    db.set_run_status(rid, "cancelled", message="Cancelled by operator.")
+    return {"run_id": rid, "status": "cancelled"}
+
+
+@app.get("/notifications")
+def list_notifications() -> dict:
+    """Notifications derived from real run outcomes (no stored inbox)."""
+    items = []
+    for r in db.list_runs(limit=20):
+        if r["status"] == "complete":
+            items.append({
+                "id": f"run-{r['run_id']}-complete",
+                "kind": "scan_completed",
+                "title": f"Scan {r['run_id']} completed",
+                "body": f"{r['project_name']}: decision {r['decision'] or 'pending'}, "
+                        f"{r['failed']} failed, {r['passed']} passed.",
+                "scan_id": str(r["run_id"]),
+                "created_at": r["created_at"],
+                "read": False,
+            })
+        elif r["status"] == "failed":
+            items.append({
+                "id": f"run-{r['run_id']}-failed",
+                "kind": "scan_failed",
+                "title": f"Scan {r['run_id']} failed",
+                "body": f"{r['project_name']}: scan execution failed.",
+                "scan_id": str(r["run_id"]),
+                "created_at": r["created_at"],
+                "read": False,
+            })
+    return {"notifications": items}
+
+
+@app.post("/notifications/{nid}/read")
+def mark_notification_read(nid: str) -> dict:
+    """Acknowledge a derived notification (read state is client-side)."""
+    return {"id": nid, "read": True}
 
 
 @app.get("/policy")

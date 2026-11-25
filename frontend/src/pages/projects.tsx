@@ -26,6 +26,10 @@ function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [owner, setOwner] = useState("");
   const [specText, setSpecText] = useState<string | null>(null);
   const [specFilename, setSpecFilename] = useState<string | null>(null);
+  const [userA, setUserA] = useState("alice");
+  const [passA, setPassA] = useState("alice123");
+  const [userB, setUserB] = useState("bob");
+  const [passB, setPassB] = useState("bob123");
   const [authConfirmed, setAuthConfirmed] = useState(false);
   const urlError = baseUrl.trim() ? targetProblem(baseUrl) : null;
 
@@ -60,7 +64,21 @@ function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
         <Field label="Owner" htmlFor="proj-owner">
           <Input id="proj-owner" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Release Engineering" />
         </Field>
-        <Field label="OpenAPI spec (optional)" hint={specFilename ?? "JSON or YAML"}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Test user A" htmlFor="proj-usera">
+            <Input id="proj-usera" value={userA} onChange={(e) => setUserA(e.target.value)} placeholder="alice" />
+          </Field>
+          <Field label="User A password" htmlFor="proj-passa">
+            <Input id="proj-passa" type="password" value={passA} onChange={(e) => setPassA(e.target.value)} />
+          </Field>
+          <Field label="Test user B" htmlFor="proj-userb">
+            <Input id="proj-userb" value={userB} onChange={(e) => setUserB(e.target.value)} placeholder="bob" />
+          </Field>
+          <Field label="User B password" htmlFor="proj-passb">
+            <Input id="proj-passb" type="password" value={passB} onChange={(e) => setPassB(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="OpenAPI spec (optional)" hint={specFilename ?? "JSON or YAML — fetched from the target when omitted"}>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-[3px] border border-hairline bg-surface-1 px-3 py-2 text-xs text-ink-muted transition-colors hover:border-[#33435F]">
             <Upload size={13} aria-hidden /> {specFilename ? "Replace file" : "Upload spec"}
             <input type="file" accept=".json,.yaml,.yml" className="hidden" onChange={handleFileUpload} />
@@ -70,7 +88,7 @@ function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button variant="primary" disabled={!valid} loading={mutation.isPending} onClick={() => mutation.mutate({ name: name.trim(), baseUrl: baseUrl.trim(), owner: owner.trim() || null, specText, specFilename, authorizationConfirmed: authConfirmed })}>
+        <Button variant="primary" disabled={!valid} loading={mutation.isPending} onClick={() => mutation.mutate({ name: name.trim(), baseUrl: baseUrl.trim(), owner: owner.trim() || null, credentials: { user_a: { username: userA.trim(), password: passA, transaction_id: 1 }, user_b: { username: userB.trim(), password: passB, transaction_id: 2 } }, specText, specFilename, authorizationConfirmed: authConfirmed })}>
           Create project
         </Button>
       </div>

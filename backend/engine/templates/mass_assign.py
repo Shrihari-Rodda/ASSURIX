@@ -166,6 +166,23 @@ def run_mass_assign_test(
         post_privileged = _is_privileged(post_update["body"])
 
         if post_privileged:
+            # Clean up: restore baseline privileges so subsequent runs or tests
+            # against in-memory demo targets find the account in its normal state.
+            try:
+                baseline_body = baseline.get("body", {}) if isinstance(baseline.get("body"), dict) else {}
+                orig_role = baseline_body.get("role", "user")
+                orig_is_admin = baseline_body.get("is_admin", False)
+                _request(
+                    http,
+                    "PUT",
+                    profile_url,
+                    token,
+                    bounded_timeout,
+                    secrets,
+                    json_body={"role": orig_role, "is_admin": orig_is_admin},
+                )
+            except Exception:
+                pass
             return _result(
                 endpoint_label,
                 "vulnerable",

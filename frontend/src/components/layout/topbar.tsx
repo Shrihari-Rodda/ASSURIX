@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell, Check, CircleCheck, CircleX, CloudCog, Copy, LogOut,
+  Bell, Check, CircleCheck, CircleX, Copy, LogOut,
   Menu, Moon, Search, Settings2, ShieldCheck, Sun, UserRound,
   ChevronDown, FolderKanban, Radar, Plus, ShieldAlert, Globe,
   Braces, Network, GitCompareArrows, FileSearch, FileText

@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { ease, reducedTransition, spring, verdictWipe } from "@/utils/motion";
+import { ease, reducedTransition, spring } from "@/utils/motion";
 import { formatDuration } from "@/utils/format";
 import type { CoverageStatus, FindingStatus, GateState, ScanStatus, Severity } from "@/types";
 

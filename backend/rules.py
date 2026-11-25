@@ -70,11 +70,11 @@ def decide(findings: Any, coverage: dict, policy: dict) -> dict:
             f"test(s) failed ({ids}). These must be fixed before release."
         )
 
-    # Rule 2: a mandatory control failed or was not tested at all.
+    # Rule 2: a mandatory control failed, errored, or was not tested at all.
     for cid in mandatory:
         entry = coverage.get(cid) or {}
         status = entry.get("status") or "not_tested"
-        if status in ("failed", "not_tested"):
+        if status not in ("passed", "not_applicable"):
             name = entry.get("name") or cid
             triggered.append(f"rule2_mandatory_{cid}")
             reasons.append(

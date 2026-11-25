@@ -69,7 +69,7 @@ export const responseSchema = z
 /** Frozen finding format, project brief §7. */
 export const rawFindingSchema = z.object({
   id: z.string().min(1),
-  runId: z.string().optional(),
+  runId: z.coerce.string().optional(),
   control: controlSchema,
   testId: z.string().min(1),
   endpoint: z.string().catch(""),

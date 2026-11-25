@@ -5,7 +5,8 @@
  */
 import { ApiError } from "@/types";
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/$/, "");
+const RAW_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
+const BASE_URL = (RAW_BASE || "/api").replace(/\/$/, "");
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 export function apiBaseUrl(): string {

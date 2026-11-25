@@ -32,6 +32,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -117,7 +118,7 @@ _TEMPLATE_DEFAULTS = {
 JsonDict = dict[str, Any]
 
 
-def run_plan(plan: list, base_url: str, creds: dict) -> list[dict]:
+def run_plan(plan: list, base_url: str, creds: dict, on_result=None) -> list[dict]:
     """Execute an approved security test plan sequentially.
 
     Args:
@@ -178,14 +179,39 @@ def run_plan(plan: list, base_url: str, creds: dict) -> list[dict]:
         ]
     credentials: Mapping[str, Any] = creds or {}
 
-    results: list[dict] = []
+    # Execute in a contamination-safe order (rate-limit lockouts and
+    # mass-assignment state changes run last) while returning results in
+    # the original plan order. Detection logic stays in the templates.
+    execution_priority = {
+        "bola": 0,
+        "bfla": 1,
+        "auth": 2,
+        "injection": 3,
+        "headers": 4,
+        "inventory": 5,
+        "mass_assign": 6,
+        "rate_limit": 7,
+    }
+    execution_order = sorted(
+        range(len(normalized_entries)),
+        key=lambda i: (
+            execution_priority.get(normalized_entries[i]["template"], 99),
+            i,
+        ),
+    )
+    results: list[dict] = [{} for _ in normalized_entries]
     session = requests.Session()
     session.max_redirects = 0
     try:
-        for entry in normalized_entries:
-            results.append(
-                _execute_entry(entry, base_url, credentials, session, secrets)
+        for done, index in enumerate(execution_order, start=1):
+            results[index] = _execute_entry(
+                normalized_entries[index], base_url, credentials, session, secrets
             )
+            if on_result is not None:
+                try:
+                    on_result(done, len(execution_order), results[index])
+                except Exception:
+                    pass  # progress reporting must never break a scan
     finally:
         session.close()
     return results
@@ -232,6 +258,11 @@ def _normalize_entry(entry: Any) -> JsonDict:
             "GET", "POST", "PUT", "PATCH", "DELETE"
         }:
             endpoint = parts[1].strip()
+
+    if template == "bola" and endpoint:
+        # Specs name the path parameter differently ({tx_id},
+        # {transaction_id}, ...); the BOLA template substitutes {id}.
+        endpoint = re.sub(r"\{[^}]+\}", "{id}", endpoint)
 
     if not endpoint and template:
         endpoint = _TEMPLATE_DEFAULTS[template]["endpoint"]

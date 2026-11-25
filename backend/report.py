@@ -31,7 +31,7 @@ _TEMPLATE = """<!doctype html>
  th{background:#f3f4f6}
  .chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;color:#fff}
  .passed{background:#16a34a}.failed{background:#dc2626}.partial{background:#d97706}
- .not__tested{background:#6b7280}.not__applicable{background:#94a3b8}
+ .not__tested{background:#6b7280}.not__applicable{background:#94a3b8}.error{background:#dc2626}
  .sev-Critical{background:#7f1d1d}.sev-High{background:#dc2626}.sev-Medium{background:#d97706}
  .sev-Low{background:#2563eb}.sev-Info{background:#6b7280}
  pre{background:#0f172a;color:#e2e8f0;padding:8px;border-radius:6px;font-size:11px;
@@ -69,9 +69,17 @@ _TEMPLATE = """<!doctype html>
 {% for f in findings %}
 <div class="finding">
  <b>{{ f.id }}</b> <span class="chip sev-{{ f.severity }}">{{ f.severity }}</span>
- {{ f.status }} | {{ f.endpoint }}<br>
+ <span class="chip {{ f.status_class }}">{{ f.status }}</span> | {{ f.endpoint }}<br>
  <b>{{ f.title }}</b> <span class="muted">({{ f.control }} via {{ f.test_id }})</span>
- <p>{{ f.remediation }}</p>
+ {% if f.status == 'failed' %}
+ <p><b>Remediation:</b> {{ f.remediation }}</p>
+ {% elif f.status == 'passed' %}
+ <p class="muted"><b>Verdict:</b> {{ f.remediation }}</p>
+ {% elif f.status == 'error' %}
+ <p class="muted"><b>Error note:</b> {{ f.remediation }}</p>
+ {% else %}
+ <p class="muted">{{ f.remediation }}</p>
+ {% endif %}
  {% if f.ai_explanation %}<div class="ai">AI-generated explanation: {{ f.ai_explanation }}</div>{% endif %}
  <div class="muted">Evidence (masked, truncated):</div>
  <pre>Request: {{ f.request_excerpt }}</pre>
@@ -188,6 +196,7 @@ def _gather(run_id: int) -> dict:
 
     findings_ctx = [{
         "id": f.id, "severity": f.severity, "status": f.status,
+        "status_class": f.status.replace("_", "__"),
         "endpoint": f.endpoint, "title": f.title, "control": f.control,
         "test_id": f.test_id, "remediation": f.remediation,
         "ai_explanation": f.ai_explanation,

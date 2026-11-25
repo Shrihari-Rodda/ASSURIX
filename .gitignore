@@ -13,3 +13,7 @@ node_modules/
 dist/
 .vscode/
 .idea/
+*.html
+*.pdf
+assurix-run-*.html
+assurix-run-*.pdf

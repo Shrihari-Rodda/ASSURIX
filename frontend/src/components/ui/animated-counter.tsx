@@ -3,7 +3,6 @@ import { useSpring, useTransform, motion } from "framer-motion";
 
 export function AnimatedNumber({
   value,
-  duration = 0.8,
 }: {
   value: number | string;
   duration?: number;

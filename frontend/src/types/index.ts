@@ -389,10 +389,17 @@ export interface CreateScanInput {
   credentials: { normal: TestCredentials; admin: TestCredentials } | null;
 }
 
+export interface ProjectCredentials {
+  user_a: { username: string; password: string; transaction_id?: number };
+  user_b: { username: string; password: string; transaction_id?: number };
+  admin?: { username: string; password: string };
+}
+
 export interface CreateProjectInput {
   name: string;
   baseUrl: string;
   owner: string | null;
+  credentials: ProjectCredentials | null;
   /** Raw OpenAPI document text (JSON or YAML) as uploaded by the user. */
   specText: string | null;
   specFilename: string | null;

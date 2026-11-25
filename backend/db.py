@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 from backend import masking
 from backend.models import (
+    PASSED_TITLE_BY_TEMPLATE,
     REMEDIATION_BY_TEMPLATE,
     SEVERITY_BY_TEMPLATE,
     TEMPLATE_CONTROLS,
@@ -71,6 +72,8 @@ CREATE TABLE IF NOT EXISTS finding (
     remediation TEXT NOT NULL,
     request TEXT NOT NULL DEFAULT '{}',
     response TEXT NOT NULL DEFAULT '{}',
+    evidence TEXT NOT NULL DEFAULT '{}',
+    message TEXT NOT NULL DEFAULT '',
     timestamp TEXT NOT NULL,
     ai_explanation TEXT,
     ai_triage TEXT
@@ -126,6 +129,16 @@ def init_db() -> None:
     """Create all tables if they do not exist yet."""
     with closing(connect()) as conn, conn:
         conn.executescript(_SCHEMA)
+        # Migrate databases created before evidence/message were stored.
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(finding)")}
+        if "evidence" not in columns:
+            conn.execute(
+                "ALTER TABLE finding ADD COLUMN evidence TEXT NOT NULL DEFAULT '{}'"
+            )
+        if "message" not in columns:
+            conn.execute(
+                "ALTER TABLE finding ADD COLUMN message TEXT NOT NULL DEFAULT ''"
+            )
 
 
 # ------------------------------------------------------------ projects ----
@@ -141,6 +154,71 @@ def save_project(p: ProjectIn) -> int:
              1 if p.authorized else 0, _now()),
         )
         return int(cur.lastrowid)
+
+
+def list_projects() -> list[dict]:
+    """Public info for every project, newest first. No credentials."""
+    with closing(connect()) as conn:
+        rows = conn.execute("SELECT id FROM project ORDER BY id DESC").fetchall()
+    return [p for p in (get_project(int(r["id"])) for r in rows) if p]
+
+
+def update_project(pid: int, p: ProjectIn) -> bool:
+    """Replace a project's editable fields. Returns False when missing."""
+    with closing(connect()) as conn, conn:
+        cur = conn.execute(
+            "UPDATE project SET name=?, base_url=?, spec=?, credentials=?,"
+            " authorized=? WHERE id=?",
+            (p.name, p.base_url, _dumps(p.spec), _dumps(p.credentials),
+             1 if p.authorized else 0, pid),
+        )
+        return cur.rowcount > 0
+
+
+def delete_project(pid: int) -> bool:
+    """Delete a project with its runs, findings and plans."""
+    with closing(connect()) as conn, conn:
+        run_ids = [r[0] for r in conn.execute(
+            "SELECT id FROM run WHERE project_id=?", (pid,))]
+        for rid in run_ids:
+            conn.execute("DELETE FROM evidence WHERE run_id=?", (rid,))
+            conn.execute("DELETE FROM finding WHERE run_id=?", (rid,))
+            conn.execute("DELETE FROM planned_test WHERE run_id=?", (rid,))
+        conn.execute("DELETE FROM run WHERE project_id=?", (pid,))
+        conn.execute("DELETE FROM planned_test WHERE project_id=?", (pid,))
+        cur = conn.execute("DELETE FROM project WHERE id=?", (pid,))
+        return cur.rowcount > 0
+
+
+def list_runs(limit: int = 50) -> list[dict]:
+    """Recent runs with decision and finding counts, newest first."""
+    with closing(connect()) as conn:
+        rows = conn.execute(
+            "SELECT r.id, r.project_id, r.previous_run_id, r.status,"
+            " r.created_at, p.name AS project_name FROM run r"
+            " JOIN project p ON p.id = r.project_id ORDER BY r.id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    out = []
+    for row in rows:
+        findings = get_findings(int(row["id"]))
+        out.append({
+            "run_id": int(row["id"]),
+            "project_id": int(row["project_id"]),
+            "project_name": row["project_name"],
+            "previous_run_id": row["previous_run_id"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "decision": (get_decision(int(row["id"])) or {}).get("decision"),
+            "failed": sum(1 for f in findings if f.status == "failed"),
+            "passed": sum(1 for f in findings if f.status == "passed"),
+            "errors": sum(1 for f in findings if f.status == "error"),
+            "high_critical": sum(
+                1 for f in findings
+                if f.status == "failed" and f.severity in ("High", "Critical")
+            ),
+        })
+    return out
 
 
 def get_project(pid: int) -> Optional[dict]:
@@ -358,11 +436,8 @@ def save_finding(run_id: int, result: dict) -> str:
     template_name = test_id_to_template.get(test_id, test_id)
     controls = TEMPLATE_CONTROLS.get(template_name, [])
     control = result.get("control") or (controls[0] if controls else "A01")
-    severity = result.get("severity") or SEVERITY_BY_TEMPLATE.get(template_name, "Info")
-    title = result.get("title") or TITLE_BY_TEMPLATE.get(
-        template_name, f"{test_id} result")
-    remediation = result.get("remediation") or REMEDIATION_BY_TEMPLATE.get(
-        template_name, "Review this endpoint and apply secure defaults.")
+
+    # Normalize status first before choosing title, severity, or remediation
     raw_status = str(result.get("status") or "error").lower()
     status = {
         "vulnerable": "failed",
@@ -372,18 +447,62 @@ def save_finding(run_id: int, result: dict) -> str:
         "not_tested": "not_tested",
         "not_applicable": "not_applicable",
     }.get(raw_status, "error")
+
+    severity = result.get("severity") or (
+        SEVERITY_BY_TEMPLATE.get(template_name, "Info") if status == "failed" else "Info"
+    )
+
+    # Title selection: preserve custom engine titles, else choose based on normalized status
+    if result.get("title"):
+        title = str(result["title"])
+    elif status == "passed":
+        title = PASSED_TITLE_BY_TEMPLATE.get(
+            template_name, f"{test_id} security check passed"
+        )
+    elif status == "failed":
+        title = TITLE_BY_TEMPLATE.get(
+            template_name, f"{test_id} vulnerability detected"
+        )
+    elif status == "error":
+        title = f"{test_id} check encountered an execution error"
+    elif status == "not_tested":
+        title = f"{test_id} control not tested"
+    elif status == "not_applicable":
+        title = f"{test_id} control not applicable"
+    else:
+        title = f"{test_id} result"
+
+    # Remediation selection: passed findings must NOT display vulnerability remediation instructions
+    if status == "passed":
+        remediation = "No action required. The automated check passed for the tested scenario."
+    elif status == "failed":
+        remediation = result.get("remediation") or REMEDIATION_BY_TEMPLATE.get(
+            template_name, "Review this endpoint and apply secure defaults."
+        )
+    elif status == "error":
+        remediation = "Investigate test execution failure or endpoint connectivity."
+    elif status == "not_tested":
+        remediation = "Perform manual or automated testing to evaluate this control."
+    elif status == "not_applicable":
+        remediation = "Control is outside automated testing scope."
+    else:
+        remediation = result.get("remediation") or ""
     request = masking.mask(result.get("request") or {})
     response = masking.mask(result.get("response") or {})
+    evidence = masking.mask(result.get("evidence") or {})
+    message = str(result.get("message") or "")
     request_s, response_s = _dumps(request), _dumps(response)
+    evidence_s = _dumps(evidence)
     timestamp = result.get("timestamp") or _now()
     with closing(connect()) as conn, conn:
         cur = conn.execute(
             "INSERT INTO finding (run_id, control, test_id, endpoint, status,"
-            " severity, title, remediation, request, response, timestamp)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " severity, title, remediation, request, response, evidence,"
+            " message, timestamp)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (run_id, control, test_id, str(result.get("endpoint") or ""),
              status, severity, title, remediation, request_s, response_s,
-             timestamp),
+             evidence_s, message, timestamp),
         )
         rowid = int(cur.lastrowid)
         fid = f"F-{rowid:02d}"
@@ -409,6 +528,8 @@ def get_findings(run_id: int) -> list[Finding]:
             status="failed" if r["status"] == "vulnerable" else r["status"],
             severity=r["severity"], title=r["title"], remediation=r["remediation"],
             request=_loads(r["request"], {}), response=_loads(r["response"], {}),
+            evidence=_loads(r["evidence"], {}) if "evidence" in r.keys() else {},
+            message=r["message"] if "message" in r.keys() else "",
             timestamp=r["timestamp"], ai_explanation=r["ai_explanation"],
             ai_triage=r["ai_triage"],
         ))
@@ -446,6 +567,8 @@ def get_finding_masked(fid: str, run_id: Optional[int] = None) -> Optional[dict]
         "ai_triage": row["ai_triage"],
         "request": _truncate(request_raw),
         "response": _truncate(response_raw),
+        "evidence": _truncate(row["evidence"] if "evidence" in row.keys() else "{}"),
+        "message": row["message"] if "message" in row.keys() else "",
     }
 
 

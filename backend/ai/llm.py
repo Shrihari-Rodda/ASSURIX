@@ -52,11 +52,93 @@ AI_ENABLED: bool = os.getenv("AI_ENABLED", "0").strip().lower() in (
     "yes",
     "on",
 )
-PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama").lower()
-MODEL: str = os.getenv("LLM_MODEL", "llama3.1:8b")
+PROVIDER: str = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+_DEFAULT_MODELS = {
+    "ollama": "llama3.1:8b",
+    "gemini": "gemini-2.5-flash",
+    "openai": "gpt-4o-mini",
+    "anthropic": "claude-3-5-sonnet-latest",
+    "groq": "llama-3.1-8b-instant",
+    "openrouter": "meta-llama/llama-3.3-70b-instruct:free",
+}
+MODEL: str = (os.getenv("LLM_MODEL", "") or "").strip() or _DEFAULT_MODELS.get(PROVIDER, "gemini-2.5-flash")
 DB_PATH: str = os.getenv("ASSURIX_DB", "assurix.db")
 
 SchemaT = TypeVar("SchemaT")
+
+# Last observed provider outcome. Health reports configuration separately
+# from availability: ai_available stays None until a real call is made.
+_LAST_STATUS: dict[str, Any] = {
+    "available": None,
+    "checked_at": None,
+    "error": None,
+    "model_used": None,
+}
+
+
+def _record_success(model_used: str | None = None) -> None:
+    _LAST_STATUS.update(
+        available=True,
+        checked_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        error=None,
+        model_used=model_used or MODEL,
+    )
+
+
+def _safe_provider_message(exc: Exception) -> str:
+    """Short, credential-free description of a provider failure."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    detail = ""
+    if response is not None:
+        try:
+            detail = str(response.json().get("error", {}).get("message", ""))[:200]
+        except Exception:
+            detail = ""
+    if status == 404:
+        base = "Model not found for this API key"
+    elif status in (401, 403):
+        base = "Provider rejected the API key or permissions"
+    elif status == 429:
+        base = "Provider quota or rate limit exhausted"
+    elif status == 400:
+        base = "Provider rejected the request"
+    elif status and status >= 500:
+        base = "Provider server error"
+    elif isinstance(exc, httpx.TimeoutException):
+        base = "Provider request timed out"
+    elif isinstance(exc, httpx.ConnectError):
+        base = "Could not connect to provider"
+    elif isinstance(exc, ValueError) and "is not set" in str(exc):
+        base = str(exc)
+    elif isinstance(exc, ValueError) and "Unexpected Gemini response" in str(exc):
+        base = "Provider returned an unexpected response"
+    else:
+        base = f"Provider call failed ({type(exc).__name__})"
+    if status:
+        base += f" (HTTP {status})"
+    if detail and detail not in base:
+        base += f": {detail}"
+    return base
+
+
+def _record_error(exc: Exception) -> str:
+    message = _safe_provider_message(exc)
+    _LAST_STATUS.update(
+        available=False,
+        checked_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        error=message,
+    )
+    return message
+
+
+def last_status() -> dict[str, Any]:
+    """Copy of the last observed provider outcome (no secrets)."""
+    return dict(_LAST_STATUS)
+
+
+def last_error() -> str | None:
+    return _LAST_STATUS.get("error")
 
 
 def _db() -> sqlite3.Connection:
@@ -97,6 +179,157 @@ def cache_set(key: str, output: str) -> None:
         pass
 
 
+def _gemini_generate(model_name: str, key: str, system: str, user: str,
+                     temperature: float, max_tokens: int) -> str:
+    resp = httpx.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+        timeout=30.0,
+        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+        json={
+            "contents": [{"parts": [{"text": system + "\n\n" + user}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": max_tokens,
+            },
+        },
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    try:
+        parts = data["candidates"][0]["content"].get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+        if not text:
+            raise ValueError("Unexpected Gemini response")
+        return text
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ValueError("Unexpected Gemini response") from exc
+
+
+def _gemini_supported_model(key: str) -> str | None:
+    """Pick a generateContent-capable model this key can actually use."""
+    resp = httpx.get(
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        timeout=15.0,
+        headers={"x-goog-api-key": key},
+    )
+    resp.raise_for_status()
+    names = []
+    for model in resp.json().get("models", []):
+        methods = model.get("supportedGenerationMethods") or []
+        if "generateContent" in methods:
+            names.append(str(model.get("name", "")).removeprefix("models/"))
+    for preferred in (
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+    ):
+        if preferred in names:
+            return preferred
+    flash = [n for n in names if "flash" in n and "image" not in n]
+    return flash[0] if flash else (names[0] if names else None)
+
+
+def _gemini_call(system: str, user: str, temperature: float, max_tokens: int) -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise ValueError("GEMINI_API_KEY is not set")
+    model_name = MODEL.strip().removeprefix("models/")
+    try:
+        text = _gemini_generate(model_name, key, system, user, temperature, max_tokens)
+        _record_success(model_name)
+        return text
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 404:
+            raise
+        # Configured model is unavailable for this key: resolve one the
+        # key supports and retry once instead of failing every plan.
+        resolved = _gemini_supported_model(key)
+        if not resolved or resolved == model_name:
+            raise
+        text = _gemini_generate(resolved, key, system, user, temperature, max_tokens)
+        _record_success(resolved)
+        return text
+
+
+def _openai_compatible_supported_model(chat_url: str, key: str) -> str | None:
+    """Pick a chat model this key can use from the provider's /models list."""
+    models_url = chat_url.rsplit("/chat/completions", 1)[0] + "/models"
+    resp = httpx.get(
+        models_url,
+        timeout=15.0,
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    resp.raise_for_status()
+    names = [str(m.get("id", "")) for m in resp.json().get("data", [])]
+    for preferred in (
+        "llama-3.1-8b-instant",
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+        "llama-3.3-70b-versatile",
+        "meta-llama/llama-3.3-70b-instruct:free",
+    ):
+        if preferred in names:
+            return preferred
+    chat = [n for n in names if "whisper" not in n and "guard" not in n]
+    return chat[0] if chat else None
+
+
+def _openai_compatible_call(system: str, user: str, temperature: float,
+                            max_tokens: int) -> str:
+    """Groq / OpenRouter chat completions (OpenAI-compatible REST)."""
+    if PROVIDER == "groq":
+        key = os.getenv("GROQ_API_KEY", "").strip()
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        key_name = "GROQ_API_KEY"
+    else:
+        key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        key_name = "OPENROUTER_API_KEY"
+    if not key:
+        raise ValueError(f"{key_name} is not set")
+    resp = httpx.post(
+        url,
+        timeout=30.0,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={
+            "model": MODEL,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        },
+    )
+    if resp.status_code == 404:
+        resolved = _openai_compatible_supported_model(url, key)
+        if resolved and resolved != MODEL:
+            retry = httpx.post(
+                url,
+                timeout=30.0,
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={
+                    "model": resolved,
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                },
+            )
+            retry.raise_for_status()
+            _record_success(resolved)
+            return retry.json()["choices"][0]["message"]["content"] or ""
+    resp.raise_for_status()
+    data = resp.json()
+    try:
+        return data["choices"][0]["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ValueError(f"Unexpected {PROVIDER} response") from exc
+
+
 def provider_call(
     system: str, user: str, temperature: float = 0.1, max_tokens: int = 1500
 ) -> str:
@@ -104,41 +337,62 @@ def provider_call(
 
     Raises on provider / network / unknown-provider errors; the
     caller (:func:`ask_llm`) turns those into ``None``.
-    Provider SDKs are imported lazily so this module imports fine
-    even when anthropic / openai are not installed (e.g. Ollama-only
-    or AI-off setups).
+    All providers use plain HTTPS via httpx, so no provider SDK
+    needs to be installed.
     """
     if PROVIDER == "anthropic":
-        import anthropic
-
-        client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
-        resp = client.messages.create(
-            model=MODEL,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=system,
-            messages=[{"role": "user", "content": user}],
+        key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+        if not key:
+            raise ValueError("ANTHROPIC_API_KEY is not set")
+        resp = httpx.post(
+            "https://api.anthropic.com/v1/messages",
+            timeout=30.0,
+            headers={
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": MODEL,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+                "system": system,
+                "messages": [{"role": "user", "content": user}],
+            },
         )
-        return "".join(b.text for b in resp.content if b.type == "text")
+        resp.raise_for_status()
+        data = resp.json()
+        return "".join(
+            b.get("text", "") for b in data.get("content", [])
+            if isinstance(b, dict) and b.get("type") == "text"
+        )
 
     if PROVIDER == "openai":
-        from openai import OpenAI
-
-        client = OpenAI()  # reads OPENAI_API_KEY
-        resp = client.chat.completions.create(
-            model=MODEL,
-            temperature=temperature,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+        key = os.getenv("OPENAI_API_KEY", "").strip()
+        if not key:
+            raise ValueError("OPENAI_API_KEY is not set")
+        resp = httpx.post(
+            "https://api.openai.com/v1/chat/completions",
+            timeout=30.0,
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json={
+                "model": MODEL,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            },
         )
-        return resp.choices[0].message.content or ""
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"] or ""
 
     if PROVIDER == "ollama":
         resp = httpx.post(
             "http://localhost:11434/api/chat",
-            timeout=180,
+            timeout=60,
             json={
                 "model": MODEL,
                 "stream": False,
@@ -152,43 +406,11 @@ def provider_call(
         resp.raise_for_status()
         return resp.json()["message"]["content"]
 
+    if PROVIDER in ("groq", "openrouter"):
+        return _openai_compatible_call(system, user, temperature, max_tokens)
+
     if PROVIDER == "gemini":
-        # Free option: Google Gemini via its REST API, no SDK needed.
-        # Get a free key from Google AI Studio and set GEMINI_API_KEY.
-        # Model example: gemini-3.8-flash (free tier). Note: gemini-2.5-flash
-        # was retired for new users (Google returns 404 for it); use 3.8.
-        key = os.getenv("GEMINI_API_KEY", "")
-        if not key:
-            raise ValueError("GEMINI_API_KEY is not set")
-        resp = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-            timeout=180,
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json={
-                "contents": [
-                    {"parts": [{"text": system + "\n\n" + user}]}
-                ],
-                "generationConfig": {
-                    "temperature": temperature,
-                    "maxOutputTokens": max_tokens,
-                },
-            },
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        try:
-            # Join ALL text parts: Gemini sometimes splits a reply into
-            # several parts, and taking only parts[0] cut answers off
-            # mid-sentence (e.g. ending in "failed because").
-            parts = data["candidates"][0]["content"].get("parts", [])
-            text = "".join(
-                p.get("text", "") for p in parts if isinstance(p, dict)
-            )
-            if not text:
-                raise ValueError(f"Unexpected Gemini response: {data!r}")
-            return text
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError(f"Unexpected Gemini response: {data!r}") from exc
+        return _gemini_call(system, user, temperature, max_tokens)
 
     raise ValueError(f"Unknown LLM_PROVIDER: {PROVIDER!r}")
 
@@ -240,13 +462,73 @@ def ask_llm(
             else:
                 out = raw
             cache_set(key, raw)  # cache only validated output
+            _record_success()
             return out
-        except Exception:
+        except Exception as exc:
+            if schema is not None and raw is not None:
+                _LAST_STATUS.update(
+                    available=False,
+                    checked_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    error="Provider returned output that failed schema validation",
+                )
+            else:
+                _record_error(exc)
             raw = None  # force a fresh call on the retry, then give up
             if attempt == 0:
                 # Brief pause before the retry: a 503 / rate-limit from
                 # the provider is usually temporary and clears in seconds.
-                time.sleep(5)
+                time.sleep(1)
+    return None
+
+
+def test_connection() -> dict[str, Any]:
+    """Real minimal provider request, only when explicitly triggered."""
+    started = time.time()
+    if not AI_ENABLED:
+        return {"ok": False, "provider": PROVIDER, "model": MODEL,
+                "error": "AI is disabled (AI_ENABLED=0)"}
+    cfg = config_error()
+    if cfg:
+        return {"ok": False, "provider": PROVIDER, "model": MODEL, "error": cfg}
+    try:
+        provider_call("You are a connectivity check.", "Reply with OK.", 0, 16)
+        return {
+            "ok": True,
+            "provider": PROVIDER,
+            "model": _LAST_STATUS.get("model_used") or MODEL,
+            "latency_ms": round((time.time() - started) * 1000),
+            "error": None,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "provider": PROVIDER,
+            "model": MODEL,
+            "latency_ms": round((time.time() - started) * 1000),
+            "error": _record_error(exc),
+        }
+
+
+def config_error() -> str | None:
+    """Return a clear configuration problem, or None when AI can run.
+
+    Lets the API report a missing key or unknown provider explicitly
+    instead of failing silently inside a chat or planning request.
+    Never includes key material in the message.
+    """
+    if not AI_ENABLED:
+        return None
+    if PROVIDER not in _DEFAULT_MODELS:
+        return f"Unknown LLM_PROVIDER: {PROVIDER!r}"
+    required_key = {
+        "gemini": "GEMINI_API_KEY",
+        "openai": "OPENAI_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+    }.get(PROVIDER)
+    if required_key and not os.getenv(required_key, ""):
+        return f"{required_key} is not set"
     return None
 
 
@@ -256,6 +538,10 @@ __all__ = [
     "MODEL",
     "DB_PATH",
     "ask_llm",
+    "config_error",
+    "test_connection",
+    "last_status",
+    "last_error",
     "provider_call",
     "extract_json",
     "cache_get",

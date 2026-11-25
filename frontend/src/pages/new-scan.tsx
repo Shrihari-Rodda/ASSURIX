@@ -22,7 +22,7 @@ import { Tooltip } from "@/components/ui/overlay";
 import { PlanReview } from "@/components/security/plan-review";
 import type { CreateScanInput, ScanModule, ScanProfile, Project } from "@/types";
 
-const STEPS = ["Project & release", "Scope & profile", "Modules", "Review & confirm"] as const;
+const STEPS = ["Project", "Scope & profile", "Modules", "Review & confirm"] as const;
 type StepIndex = 0 | 1 | 2 | 3;
 
 const PROFILES: { value: ScanProfile; label: string; hint: string }[] = [
@@ -57,7 +57,6 @@ export default function NewScanPage() {
 
   const [step, setStep] = useState<StepIndex>(0);
   const [projectId, setProjectId] = useState(params.get("project") ?? "");
-  const [releaseId, setReleaseId] = useState("");
   const [profile, setProfile] = useState<ScanProfile>("full");
   const [modules, setModules] = useState<ScanModule[]>(["web", "api"]);
   const [timeout, setTimeout_] = useState(120);
@@ -67,7 +66,8 @@ export default function NewScanPage() {
   const projectsQuery = useQuery({ queryKey: QUERY_KEYS.projects, queryFn: () => api.listProjects(), retry: 0 });
   const projects: Project[] = projectsQuery.data?.projects.filter((p) => !p.archived) ?? [];
   const selectedProject = projects.find((p) => p.id === projectId);
-  const selectedRelease = selectedProject?.releases.find((r) => r.id === releaseId);
+  const selectedRelease = selectedProject?.releases[0];
+  const releaseId = selectedRelease?.id ?? "";
 
   const scansQuery = useQuery({ queryKey: QUERY_KEYS.scans, queryFn: () => api.listScans(), retry: 0, enabled: profile === "retest" });
   const completedScans = (scansQuery.data ?? []).filter((s) => s.status === "completed");
@@ -80,7 +80,6 @@ export default function NewScanPage() {
   });
 
   const projectOptions: SelectOption[] = projects.map((p) => ({ value: p.id, label: p.name, hint: p.targetUrl }));
-  const releaseOptions: SelectOption[] = selectedProject?.releases.map((r) => ({ value: r.id, label: r.version })) ?? [];
   const baselineOptions: SelectOption[] = completedScans.map((s) => ({ value: s.id, label: `${s.id} · ${s.releaseVersion ?? "unlabelled"}` }));
 
   const toggleModule = (m: ScanModule) => setModules((prev) => prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]);
@@ -96,7 +95,7 @@ export default function NewScanPage() {
   });
 
   const canProceed = [
-    projectId && releaseId,
+    !!projectId,
     profile,
     modules.length > 0,
     authConfirmed,
@@ -117,7 +116,7 @@ export default function NewScanPage() {
   };
 
   const stepContent = [
-    // Step 0: Project & Release
+    // Step 0: Project
     <div key="0" className="flex flex-col gap-5">
       <Field label="Project" required>
         <Select value={projectId || null} onValueChange={setProjectId} options={projectOptions} placeholder="Select project…" ariaLabel="Select project" />
@@ -129,9 +128,6 @@ export default function NewScanPage() {
             <p className="mt-1 font-mono text-xs text-ink">{selectedProject.targetUrl}</p>
             <p className="mt-0.5 text-2xs text-ink-muted">{selectedProject.environment ?? "unknown"} environment</p>
           </div>
-          <Field label="Release version" required>
-            <Select value={releaseId || null} onValueChange={setReleaseId} options={releaseOptions} placeholder="Select release…" ariaLabel="Select release" />
-          </Field>
         </>
       )}
     </div>,
@@ -193,7 +189,6 @@ export default function NewScanPage() {
       <div className="rounded-[4px] border border-hairline bg-surface-1 px-4 py-3">
         <div className="grid gap-3 text-xs sm:grid-cols-2">
           <div><span className="micro-label">Project</span><p className="mt-1 text-ink">{selectedProject?.name ?? projectId}</p></div>
-          <div><span className="micro-label">Release</span><p className="mt-1 text-ink">{selectedRelease?.version ?? releaseId}</p></div>
           <div><span className="micro-label">Target</span><p className="mt-1 font-mono text-2xs text-ink">{selectedProject?.targetUrl ?? "—"}</p></div>
           <div><span className="micro-label">Profile</span><p className="mt-1 text-ink">{profile}</p></div>
           <div><span className="micro-label">Modules</span><p className="mt-1 text-ink">{modules.join(", ")}</p></div>

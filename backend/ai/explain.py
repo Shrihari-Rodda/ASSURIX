@@ -339,4 +339,29 @@ def explain_failure(finding: Any) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["Explanation", "explain_finding", "template_explanation", "TEMPLATE_EXPLANATIONS", "AttackPlan", "attack_plan", "template_attack_plan", "TEMPLATE_ATTACK_PLANS", "explain_failure"]
+EXECUTIVE_SYSTEM = """You write a concise 2-3 sentence executive summary of a security scan run for a payment portal. Use ONLY the facts provided: release decision, reasons, count of passed/failed controls and key findings. Do not invent findings."""
+
+
+def executive_summary(ctx: dict[str, Any]) -> str | None:
+    """Executive summary of a run for the report. Returns str or None when AI is off/fails."""
+    cov = ctx.get("coverage") or {}
+    counts = {
+        "passed": sum(1 for e in cov.values() if (e or {}).get("status") == "passed"),
+        "failed": sum(1 for e in cov.values() if (e or {}).get("status") == "failed"),
+        "not_tested": sum(1 for e in cov.values() if (e or {}).get("status") == "not_tested"),
+    }
+    decision = ctx.get("decision") or {}
+    facts = {
+        "decision": decision.get("decision"),
+        "reasons": decision.get("reasons"),
+        "control_counts": counts,
+        "failed_findings": [
+            {"id": f.get("id"), "severity": f.get("severity"), "endpoint": f.get("endpoint"), "title": f.get("title")}
+            for f in ctx.get("findings", []) if f.get("status") == "failed"
+        ],
+        "diff": ctx.get("diff"),
+    }
+    return ask_llm(EXECUTIVE_SYSTEM, json.dumps(facts, default=str))
+
+
+__all__ = ["Explanation", "explain_finding", "template_explanation", "TEMPLATE_EXPLANATIONS", "AttackPlan", "attack_plan", "template_attack_plan", "TEMPLATE_ATTACK_PLANS", "explain_failure", "executive_summary"]

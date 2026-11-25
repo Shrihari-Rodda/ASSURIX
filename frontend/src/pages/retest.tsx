@@ -22,6 +22,7 @@ import { CompareBars } from "@/components/charts/charts";
 import { countSeverity } from "@/services/normalize";
 import { countResolutions } from "@/services/compare";
 import { downloadJson } from "@/utils/download";
+import { cn } from "@/utils/cn";
 import type { Resolution } from "@/types";
 
 const RESOLUTION_META: Record<Resolution, { label: string; tone: string; desc: string }> = {

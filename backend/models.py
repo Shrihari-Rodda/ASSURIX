@@ -46,6 +46,8 @@ class Finding(BaseModel):
     remediation: str
     request: dict = Field(default_factory=dict)   # masked before storage
     response: dict = Field(default_factory=dict)  # masked before storage
+    evidence: dict = Field(default_factory=dict)  # template evidence, masked
+    message: str = ""                             # template verdict message
     timestamp: str                # ISO-8601 UTC
     ai_explanation: Optional[str] = None   # labelled "AI-generated" in UI/report
     ai_triage: Optional[str] = None        # labelled "AI-generated" in UI/report
@@ -72,7 +74,7 @@ class ProjectIn(BaseModel):
 
     name: str
     base_url: str
-    spec: dict                    # OpenAPI document (must contain "paths")
+    spec: dict | str | None = None  # OpenAPI dict, JSON/YAML text, or None (fetched from target)
     credentials: dict = Field(default_factory=dict)  # e.g. normal_user/admin
     authorized: bool              # must be True; target authorization confirmed
 
@@ -82,6 +84,7 @@ class RunIn(BaseModel):
 
     project_id: int
     previous_run_id: Optional[int] = None
+    credentials: Optional[dict] = None  # optional per-run override; null means use stored
 
 
 class ChatIn(BaseModel):
@@ -118,18 +121,36 @@ SEVERITY_BY_TEMPLATE: dict[str, str] = {
     "undocumented_endpoint": "Medium",
 }
 
-# Fixed plain-English titles per template.
+# Fixed plain-English vulnerability titles per template (used when a test fails).
 TITLE_BY_TEMPLATE: dict[str, str] = {
-    "bola_swap_id": "Broken object level authorization on object identifiers",
+    "bola_swap_id": "Object belonging to another user is accessible",
     "bfla_role_swap": "Admin function reachable by a normal user",
-    "auth_missing_token": "Endpoint accessible without valid authentication",
-    "rate_limit_burst": "No rate limiting on an authentication endpoint",
-    "mass_assignment": "Mass assignment accepts privileged fields",
-    "injection_probe": "Injection markers reflected or SQL error disclosed",
-    "security_headers": "Missing security headers or insecure CORS",
-    "undocumented_endpoint": "Undocumented endpoint exposed",
+    "auth_missing_token": "Protected endpoint accessible without authentication",
+    "rate_limit_burst": "Authentication endpoint lacks rate limiting",
+    "mass_assignment": "Privileged fields accepted in mass assignment",
+    "injection_probe": "Injection probe revealed a vulnerability",
+    "security_headers": "Security headers or CORS controls are missing or weak",
+    "undocumented_endpoint": "Undocumented or debug endpoint is accessible",
+    "refund_exceeds_payment": "Refund amount exceeds original payment amount",
+    "skip_confirmation_step": "Payment flow confirmation step bypassed",
+    "amount_tamper": "Client-side price tampering accepted",
 }
 
+# Fixed plain-English titles per template.
+# Positive titles used when a security check passes.
+PASSED_TITLE_BY_TEMPLATE: dict[str, str] = {
+    "bola_swap_id": "Object access correctly restricted to the resource owner",
+    "bfla_role_swap": "Admin endpoint correctly blocks normal users",
+    "auth_missing_token": "Protected endpoint rejects missing authentication",
+    "rate_limit_burst": "Authentication endpoint enforces rate limiting",
+    "mass_assignment": "Privileged fields are protected against mass assignment",
+    "injection_probe": "Injection probes did not reveal a vulnerability",
+    "security_headers": "Required security headers and CORS controls are configured",
+    "undocumented_endpoint": "Debug and undocumented endpoints are restricted",
+    "refund_exceeds_payment": "Refund amount validated against original transaction",
+    "skip_confirmation_step": "Payment flow enforces sequential confirmation steps",
+    "amount_tamper": "Payment amount validated against server-side price",
+}
 # Fixed plain-English remediation (one sentence per template).
 REMEDIATION_BY_TEMPLATE: dict[str, str] = {
     "bola_swap_id": "Enforce per-user ownership checks on every object access so a caller can only read resources they own.",
@@ -140,6 +161,9 @@ REMEDIATION_BY_TEMPLATE: dict[str, str] = {
     "injection_probe": "Use parameterized queries and context-aware output encoding, and never return raw errors or stack traces.",
     "security_headers": "Send strict security headers (HSTS, CSP, X-Content-Type-Options) and restrict CORS to trusted origins.",
     "undocumented_endpoint": "Remove or lock down debug and undocumented endpoints and keep the published API inventory in sync.",
+    "refund_exceeds_payment": "Validate every refund server-side against the original payment amount.",
+    "skip_confirmation_step": "Check server-side that every earlier step in the flow was completed.",
+    "amount_tamper": "Never trust the amount from the client; always use the server-side price.",
 }
 
 # The 20 controls of the coverage matrix (names per OWASP Top 10:2025 and

@@ -11,7 +11,7 @@
  * TODO(confirm with backend) markers show where a shape must be verified.
  */
 import { CONTROL_CATALOG } from "@/data/catalog";
-import { ApiError, ContractViolationError, EndpointUnconfirmedError } from "@/types";
+import { ApiError, ContractViolationError } from "@/types";
 import type {
   ApiEndpoint,
   ChatAnswer,
@@ -114,7 +114,7 @@ const PROFILES: readonly ScanProfile[] = ["quick", "full", "api", "retest"];
 
 const RUN_STATUS: Record<string, ScanStatus> = {
   queued: "queued", pending: "queued", running: "running", in_progress: "running",
-  completed: "completed", done: "completed", finished: "completed",
+  completed: "completed", complete: "completed", done: "completed", finished: "completed",
   failed: "failed", error: "failed", cancelled: "cancelled", canceled: "cancelled",
 };
 
@@ -164,10 +164,38 @@ async function getScan(id: string): Promise<Scan> {
 }
 
 async function listScans(): Promise<Scan[]> {
+  const raw = await request<unknown>("/runs");
+  const camel = toCamel(raw);
+  const items = Array.isArray(camel) ? camel : isObj(camel) ? listOf(pick(camel, "runs", "items")) : [];
   const metas = readRunMeta();
-  const ids = Object.keys(metas).sort((a, b) => Date.parse(metas[b].createdAt) - Date.parse(metas[a].createdAt));
-  const settled = await Promise.allSettled(ids.map((id) => getScan(id)));
-  return settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const scans: Scan[] = [];
+  for (const item of items) {
+    const o = camelled(item);
+    const id = o ? str(pick(o, "runId", "id")) : null;
+    if (!o || !id) continue;
+    const meta = metas[id];
+    const rawStatus = (str(pick(o, "status", "state")) ?? "").toLowerCase();
+    const createdAt = date(pick(o, "createdAt", "created")) ?? meta?.createdAt ?? new Date(0).toISOString();
+    scans.push({
+      id,
+      projectId: str(pick(o, "projectId")) ?? meta?.projectId ?? null,
+      releaseId: meta?.releaseId ?? null,
+      releaseVersion: meta?.releaseVersion ?? null,
+      profile: meta?.profile ?? null,
+      modules: [],
+      status: RUN_STATUS[rawStatus] ?? "queued",
+      baseUrl: str(pick(o, "baseUrl", "targetUrl")),
+      policyId: null,
+      linkedScanId: str(pick(o, "previousRunId", "linkedRunId")),
+      startedAt: createdAt,
+      completedAt: RUN_STATUS[rawStatus] === "completed" ? createdAt : null,
+      durationMs: null,
+      progress: null,
+      errorReason: RUN_STATUS[rawStatus] === "failed" ? "Scan execution failed." : null,
+      createdAt,
+    });
+  }
+  return scans;
 }
 
 // TODO(confirm with backend): POST /runs body shape.
@@ -186,7 +214,7 @@ async function createScan(input: CreateScanInput): Promise<Scan> {
       profile: input.profile,
       modules: input.modules,
       timeout_seconds: input.timeoutSeconds,
-      credentials: input.credentials,
+      credentials: input.credentials ?? {},
       authorized: true,
       previous_run_id: input.baselineScanId,
     },
@@ -213,7 +241,17 @@ async function listFindings(scanId: string): Promise<Finding[]> {
   const items = Array.isArray(camel) ? camel : isObj(camel) ? listOf(pick(camel, "findings", "items", "results")) : null;
   if (!items) throw new ContractViolationError("GET /runs/{id}/findings did not return a list of findings.");
   return items.map((item) => {
-    const parsed = parseOrThrow(rawFindingSchema, item, "finding");
+    const o = isObj(item) ? { ...item } : {};
+    const normHttp = (v: unknown, isResp: boolean): unknown => {
+      if (!isObj(v) || Object.keys(v).length === 0) return null;
+      const body = v.body ?? v.text ?? v.json ?? v.bodyExcerpt ?? null;
+      return isResp
+        ? { status: v.status ?? v.statusCode ?? 0, statusText: v.statusText ?? "", headers: v.headers ?? {}, body }
+        : { method: v.method ?? "", url: v.url ?? v.path ?? "", headers: v.headers ?? {}, body };
+    };
+    o.request = normHttp(o.request, false);
+    o.response = normHttp(o.response, true);
+    const parsed = parseOrThrow(rawFindingSchema, o, "finding");
     return deriveFinding({ ...parsed, runId: parsed.runId ?? scanId } as RawFinding);
   });
 }
@@ -223,8 +261,39 @@ async function listEvidence(scanId: string): Promise<Evidence[]> {
   return findings.map(httpEvidence).filter((e): e is Evidence => e !== null);
 }
 
-async function listLogs(): Promise<string[]> {
-  throw new EndpointUnconfirmedError("Run logs are not exposed by the backend");
+async function listLogs(scanId: string): Promise<string[]> {
+  const raw = await request<unknown>(`/runs/${encodeURIComponent(scanId)}/logs`);
+  const camel = toCamel(raw);
+  const items = Array.isArray(camel) ? camel : isObj(camel) ? listOf(pick(camel, "logs", "lines")) : [];
+  return items.map((x) => str(x) ?? "").filter(Boolean);
+}
+
+async function cancelScan(scanId: string): Promise<void> {
+  await request<unknown>(`/runs/${encodeURIComponent(scanId)}/cancel`, { method: "POST" });
+}
+
+async function listNotifications(): Promise<import("@/types").NotificationItem[]> {
+  const raw = await request<unknown>("/notifications");
+  const camel = toCamel(raw);
+  const items = Array.isArray(camel) ? camel : isObj(camel) ? listOf(pick(camel, "notifications", "items")) : [];
+  return items.flatMap((item) => {
+    const o = camelled(item);
+    const id = o ? str(pick(o, "id")) : null;
+    if (!o || !id) return [];
+    return [{
+      id,
+      kind: (str(pick(o, "kind")) ?? "scan_completed") as import("@/types").NotificationItem["kind"],
+      title: str(pick(o, "title")) ?? "Notification",
+      detail: str(pick(o, "detail", "body", "message")) ?? "",
+      link: str(pick(o, "scanId")) ? `/app/scans/${str(pick(o, "scanId"))}` : null,
+      createdAt: date(pick(o, "createdAt")) ?? new Date(0).toISOString(),
+      read: pick(o, "read") === true,
+    }];
+  });
+}
+
+async function markNotificationRead(id: string): Promise<void> {
+  await request<unknown>(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
 }
 
 function mapPlanSource(raw: unknown, baselineFlag: unknown): PlannedTest["source"] {
@@ -470,15 +539,21 @@ async function getProject(id: string): Promise<Project> {
 }
 
 async function listProjects(): Promise<ProjectList> {
-  const metas = readProjectMeta();
-  const ids = Object.keys(metas).sort((a, b) => Date.parse(metas[b].createdAt) - Date.parse(metas[a].createdAt));
-  const settled = await Promise.allSettled(ids.map((id) => getProject(id)));
+  const raw = await request<unknown>("/projects");
+  const camel = toCamel(raw);
+  const items = Array.isArray(camel) ? camel : isObj(camel) ? listOf(pick(camel, "projects", "items")) : [];
   const projects: Project[] = [];
   const failed: ProjectList["failed"] = [];
-  settled.forEach((r, i) => {
-    if (r.status === "fulfilled") projects.push(r.value);
-    else failed.push({ id: ids[i], title: r.reason instanceof ApiError ? r.reason.title : "Could not load project" });
-  });
+  for (const item of items) {
+    const o = camelled(item);
+    const id = o ? str(pick(o, "id", "projectId")) : null;
+    if (!id) continue;
+    try {
+      projects.push(mapProject(item, id));
+    } catch (e) {
+      failed.push({ id, title: e instanceof ApiError ? e.title : "Could not load project" });
+    }
+  }
   return { projects, failed };
 }
 
@@ -492,17 +567,29 @@ async function createProject(input: CreateProjectInput): Promise<Project> {
     try {
       spec = JSON.parse(input.specText);
     } catch {
-      spec = input.specText; // YAML or unparsed — sent as text
+      spec = input.specText; // YAML text — the backend parses it
     }
   }
   const raw = await request<unknown>("/projects", {
     method: "POST",
-    body: { name: input.name, base_url: input.baseUrl, owner: input.owner, spec, spec_filename: input.specFilename, authorized: true },
+    body: {
+      name: input.name,
+      base_url: input.baseUrl,
+      spec,
+      credentials: input.credentials ?? {},
+      authorized: true,
+    },
   });
   const c = camelled(raw);
   const id = c ? str(pick(c, "id", "projectId")) : null;
   if (!id) throw new ContractViolationError("POST /projects response does not contain a project id.");
-  updateProjectMeta(id, { owner: input.owner, specText: input.specText, specFilename: input.specFilename, createdAt: new Date().toISOString() });
+  updateProjectMeta(id, {
+    owner: input.owner,
+    specText: input.specText,
+    specFilename: input.specFilename,
+    createdAt: new Date().toISOString(),
+    releases: [{ id: `rel_${Date.now().toString(36)}`, projectId: id, version: "v1.0.0", createdAt: new Date().toISOString() }],
+  });
   return getProject(id);
 }
 
@@ -573,8 +660,10 @@ async function updatePolicy(rawJson: string): Promise<PolicyDoc> {
 
 async function chat(question: string, context: ChatContext, history: ChatMessage[]): Promise<ChatAnswer> {
   // TODO(confirm with backend): POST /chat request and response shape.
-  const runIdValue =
-    context.scanId && /^\d+$/.test(context.scanId) ? Number(context.scanId) : context.scanId;
+  if (!context.scanId || !/^\d+$/.test(context.scanId)) {
+    throw new ApiError(422, "No scan selected", "Select a completed scan before asking the analyst.");
+  }
+  const runIdValue = Number(context.scanId);
   const raw = await request<unknown>("/chat", {
     method: "POST",
     body: {
@@ -613,10 +702,6 @@ async function getHealth(): Promise<HealthStatus> {
   };
 }
 
-const notConfirmed = (what: string): never => {
-  throw new EndpointUnconfirmedError(what);
-};
-
 export const backendApi: AssurixApi = {
   mode: "backend",
   getHealth,
@@ -630,7 +715,7 @@ export const backendApi: AssurixApi = {
   listScans,
   getScan,
   createScan,
-  cancelScan: () => notConfirmed("POST /runs/{id}/cancel"),
+  cancelScan,
   getPlannedTests,
   listLogs,
   listFindings,
@@ -644,6 +729,6 @@ export const backendApi: AssurixApi = {
   getPolicy,
   updatePolicy,
   chat,
-  listNotifications: () => notConfirmed("GET /notifications"),
-  markNotificationRead: () => notConfirmed("POST /notifications/{id}/read"),
+  listNotifications,
+  markNotificationRead,
 };

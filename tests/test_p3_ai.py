@@ -68,14 +68,15 @@ def test_ask_llm_returns_none_when_ai_off():
 def test_planner_rule_plan_on_demo_spec():
     plan = planner.make_plan(DEMO_SPEC)
     by_key = {(t.endpoint, t.template) for t in plan}
-    assert ("GET /transactions/{tx_id}", "bola_swap_id") in by_key
+    assert ("GET /transactions/{transaction_id}", "bola_swap_id") in by_key
     assert ("GET /admin/users", "bfla_role_swap") in by_key
     assert ("POST /login", "rate_limit_burst") in by_key
-    assert ("PATCH /profile", "mass_assignment") in by_key
+    assert ("PUT /profile", "mass_assignment") in by_key
     assert ("GET /search", "injection_probe") in by_key
-    # Baselines: security_headers on every endpoint, auth on auth endpoints.
-    assert ("GET /transactions/{tx_id}", "security_headers") in by_key
-    assert ("GET /transactions/{tx_id}", "auth_missing_token") in by_key
+    # Baselines: security_headers once per application; missing-auth only
+    # on concrete paths (a templated path cannot be requested literally).
+    assert ("GET /profile", "security_headers") in by_key
+    assert ("GET /transactions/{transaction_id}", "auth_missing_token") not in by_key
     # Login is POST but must NOT get mass_assignment (fixed quirk).
     assert ("POST /login", "mass_assignment") not in by_key
     # No test without a source tag, no empty plan.
@@ -86,7 +87,7 @@ def test_planner_drops_hallucinated_endpoints():
     fake = TestPlan(
         tests=[
             PlannedTest(
-                endpoint="GET /transactions/{tx_id}",
+                endpoint="GET /transactions/{transaction_id}",
                 owasp="API1",
                 template="bola_swap_id",
                 reason="ID param",
@@ -109,7 +110,7 @@ def test_planner_drops_hallucinated_endpoints():
         planner.ask_llm = original
     endpoints = {t.endpoint for t in plan}
     assert "GET /payments/{id}" not in endpoints
-    assert "GET /transactions/{tx_id}" in endpoints
+    assert "GET /transactions/{transaction_id}" in endpoints
 
 
 def test_masking_hides_tokens_and_cards():

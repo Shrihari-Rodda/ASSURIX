@@ -9,6 +9,7 @@ finding, a status, or a decision.
 """
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -22,6 +23,16 @@ from backend.ai.explain import (  # noqa: E402
     explain_failure,
     template_attack_plan,
 )
+
+# Force AI off for these tests even when the repo .env says AI_ENABLED=1.
+# llm.py loads .env with override=True, so the os.environ line above no
+# longer wins on its own. Patch the import-time flags directly (chat keeps
+# its own copy of the flag; importlib is needed because `chat` is also the
+# name of a function exported by backend.ai, shadowing the submodule).
+import backend.ai.llm as _llm_mod  # noqa: E402
+
+_llm_mod.AI_ENABLED = False
+importlib.import_module("backend.ai.chat").AI_ENABLED = False
 
 FINDINGS = [
     {

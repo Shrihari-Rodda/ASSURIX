@@ -28,6 +28,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 from typing import Any, TypeVar
 
 import httpx
@@ -35,6 +36,9 @@ import httpx
 try:  # python-dotenv is optional; env vars also work without it.
     from dotenv import load_dotenv
 
+    # override=True: .env wins over a stray AI_ENABLED=0 set in
+    # Windows itself (system / PowerShell env vars otherwise beat .env
+    # and AI stays off even though .env says AI_ENABLED=1).
     load_dotenv(override=True)
 except Exception:  # pragma: no cover - dotenv missing is fine
     pass
@@ -151,7 +155,8 @@ def provider_call(
     if PROVIDER == "gemini":
         # Free option: Google Gemini via its REST API, no SDK needed.
         # Get a free key from Google AI Studio and set GEMINI_API_KEY.
-        # Model example: gemini-2.5-flash (free tier).
+        # Model example: gemini-3.8-flash (free tier). Note: gemini-2.5-flash
+        # was retired for new users (Google returns 404 for it); use 3.8.
         key = os.getenv("GEMINI_API_KEY", "")
         if not key:
             raise ValueError("GEMINI_API_KEY is not set")
@@ -172,7 +177,16 @@ def provider_call(
         resp.raise_for_status()
         data = resp.json()
         try:
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            # Join ALL text parts: Gemini sometimes splits a reply into
+            # several parts, and taking only parts[0] cut answers off
+            # mid-sentence (e.g. ending in "failed because").
+            parts = data["candidates"][0]["content"].get("parts", [])
+            text = "".join(
+                p.get("text", "") for p in parts if isinstance(p, dict)
+            )
+            if not text:
+                raise ValueError(f"Unexpected Gemini response: {data!r}")
+            return text
         except (KeyError, IndexError, TypeError) as exc:
             raise ValueError(f"Unexpected Gemini response: {data!r}") from exc
 
@@ -229,6 +243,10 @@ def ask_llm(
             return out
         except Exception:
             raw = None  # force a fresh call on the retry, then give up
+            if attempt == 0:
+                # Brief pause before the retry: a 503 / rate-limit from
+                # the provider is usually temporary and clears in seconds.
+                time.sleep(5)
     return None
 
 

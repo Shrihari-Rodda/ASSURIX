@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" class="light">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23080D17'/%3E%3Cpath d='M16 5l9 4v7c0 5.2-3.6 9.4-9 11-5.4-1.6-9-5.8-9-11V9l9-4z' fill='none' stroke='%2322D3EE' stroke-width='2'/%3E%3Cpath d='M11.5 16.5l3 3 6-6.5' fill='none' stroke='%23F1F5F9' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F8FAFC" />
+    <meta
+      name="description"
+      content="ASSURIX — the release gate for payment portals. OWASP-mapped VAPT testing with evidence-backed GO / NO-GO decisions."
+    />
+    <title>ASSURIX — Release Gate</title>
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem("assurix.theme");
+          if (saved === "dark") {
+            document.documentElement.classList.add("dark");
+            document.documentElement.classList.remove("light");
+          } else {
+            document.documentElement.classList.add("light");
+            document.documentElement.classList.remove("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

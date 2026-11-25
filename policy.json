@@ -1,0 +1,5 @@
+{
+  "block_on": ["Critical", "High"],
+  "require_scan_complete": true,
+  "fail_on_errors": true
+}

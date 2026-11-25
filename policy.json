@@ -1,5 +1,19 @@
 {
-  "block_on": ["Critical", "High"],
-  "require_scan_complete": true,
-  "fail_on_errors": true
+  "block_on_severity": [
+    "Critical",
+    "High"
+  ],
+  "mandatory_controls": [
+    "A01",
+    "API1",
+    "API5",
+    "A07",
+    "API2"
+  ],
+  "block_on_medium_for_endpoints_matching": [
+    "/payments",
+    "/refunds",
+    "/transactions"
+  ],
+  "warn_on_untested": true
 }

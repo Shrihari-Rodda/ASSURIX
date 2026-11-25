@@ -343,13 +343,35 @@ def save_finding(run_id: int, result: dict) -> str:
     """
     result = result or {}
     test_id = str(result.get("test_id") or "unknown")
-    controls = TEMPLATE_CONTROLS.get(test_id, [])
+
+    test_id_to_template = {
+        "BOLA-001": "bola_swap_id",
+        "BFLA-001": "bfla_role_swap",
+        "AUTH-001": "auth_missing_token",
+        "RATE-001": "rate_limit_burst",
+        "MASS-001": "mass_assignment",
+        "INJ-001": "injection_probe",
+        "HEADERS-001": "security_headers",
+        "INV-001": "undocumented_endpoint",
+    }
+
+    template_name = test_id_to_template.get(test_id, test_id)
+    controls = TEMPLATE_CONTROLS.get(template_name, [])
     control = result.get("control") or (controls[0] if controls else "A01")
-    severity = result.get("severity") or SEVERITY_BY_TEMPLATE.get(test_id, "Info")
-    title = result.get("title") or TITLE_BY_TEMPLATE.get(test_id, f"{test_id} result")
+    severity = result.get("severity") or SEVERITY_BY_TEMPLATE.get(template_name, "Info")
+    title = result.get("title") or TITLE_BY_TEMPLATE.get(
+        template_name, f"{test_id} result")
     remediation = result.get("remediation") or REMEDIATION_BY_TEMPLATE.get(
-        test_id, "Review this endpoint and apply secure defaults.")
-    status = result.get("status") or "error"
+        template_name, "Review this endpoint and apply secure defaults.")
+    raw_status = str(result.get("status") or "error").lower()
+    status = {
+        "vulnerable": "failed",
+        "passed": "passed",
+        "failed": "failed",
+        "error": "error",
+        "not_tested": "not_tested",
+        "not_applicable": "not_applicable",
+    }.get(raw_status, "error")
     request = masking.mask(result.get("request") or {})
     response = masking.mask(result.get("response") or {})
     request_s, response_s = _dumps(request), _dumps(response)
@@ -379,11 +401,12 @@ def get_findings(run_id: int) -> list[Finding]:
         rows = conn.execute(
             "SELECT * FROM finding WHERE run_id=? ORDER BY id", (run_id,)
         ).fetchall()
-    out = []
+        out = []
     for r in rows:
         out.append(Finding(
             id=r["fid"], run_id=r["run_id"], control=r["control"],
-            test_id=r["test_id"], endpoint=r["endpoint"], status=r["status"],
+            test_id=r["test_id"], endpoint=r["endpoint"],
+            status="failed" if r["status"] == "vulnerable" else r["status"],
             severity=r["severity"], title=r["title"], remediation=r["remediation"],
             request=_loads(r["request"], {}), response=_loads(r["response"], {}),
             timestamp=r["timestamp"], ai_explanation=r["ai_explanation"],

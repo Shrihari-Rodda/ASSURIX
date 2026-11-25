@@ -40,9 +40,21 @@ def compute_coverage(findings: Any = None,
     tests: dict[str, list[str]] = {cid: [] for cid in CONTROLS}
 
     # A finding contributes to every control its template maps to.
+    test_id_to_template = {
+        "BOLA-001": "bola_swap_id",
+        "BFLA-001": "bfla_role_swap",
+        "AUTH-001": "auth_missing_token",
+        "RATE-001": "rate_limit_burst",
+        "MASS-001": "mass_assignment",
+        "INJ-001": "injection_probe",
+        "HEADERS-001": "security_headers",
+        "INV-001": "undocumented_endpoint",
+    }
+
     for f in findings:
         test_id = _val(f, "test_id") or ""
-        controls = TEMPLATE_CONTROLS.get(test_id) or [_val(f, "control")]
+        template_name = test_id_to_template.get(test_id, test_id)
+        controls = TEMPLATE_CONTROLS.get(template_name) or [_val(f, "control")]
         for cid in controls:
             if cid in bucket:
                 bucket[cid].append(f)

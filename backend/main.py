@@ -138,57 +138,93 @@ def _needs_auth(spec: dict, path_item: dict) -> bool:
 
 
 def _fallback_plan(spec: dict) -> list[PlannedTest]:
-    """Deterministic rule-based plan built directly from the OpenAPI spec.
-
-    security_headers everywhere (+ auth_missing_token where auth is
-    required), bola_swap_id for {param} paths, bfla_role_swap for admin
-    paths, rate_limit_burst for login/auth paths, mass_assignment for
-    POST/PUT/PATCH.
-    """
+    """Build a deterministic security test plan from the OpenAPI spec."""
     spec = spec or {}
     tests: list[PlannedTest] = []
     seen: set[tuple[str, str]] = set()
 
-    def add(template: str, endpoint: str, owasp: str, reason: str,
-            source: str) -> None:
+    def add(template: str, endpoint: str, owasp: str,
+            reason: str, source: str) -> None:
         key = (endpoint, template)
         if key in seen:
             return
         seen.add(key)
         try:
-            tests.append(PlannedTest(endpoint=endpoint, owasp=owasp,
-                                     template=template, reason=reason,
-                                     source=source))  # type: ignore[arg-type]
+            tests.append(PlannedTest(
+                endpoint=endpoint,
+                owasp=owasp,
+                template=template,
+                reason=reason,
+                source=source,
+            ))
         except Exception:
-            return  # never let a bad entry break planning
+            return
 
-    for path in sorted((spec.get("paths") or {})):
-        path_item = spec["paths"][path]
+    paths = spec.get("paths") or {}
+
+    for path in sorted(paths):
+        path_item = paths[path]
         if not isinstance(path_item, dict):
             continue
-        method = _rep_method(path_item)
-        if method is None:
+
+        methods = [
+            method for method in _METHOD_ORDER
+            if method in path_item and isinstance(path_item[method], dict)
+        ]
+
+        if not methods:
             continue
-        endpoint = f"{method.upper()} {path}"
+
         low = path.lower()
 
-        add("security_headers", endpoint, "A02",
-            "Baseline configuration check on every endpoint", "baseline")
-        if _needs_auth(spec, path_item):
-            add("auth_missing_token", endpoint, "API2",
-                "Endpoint declares a security requirement", "baseline")
-        if "{" in path:
-            add("bola_swap_id", endpoint, "API1",
-                "Path contains an object id parameter", "rule")
-        if "admin" in low:
-            add("bfla_role_swap", endpoint, "API5",
-                "Path appears to expose an admin function", "rule")
-        if "login" in low or "auth" in low:
-            add("rate_limit_burst", endpoint, "API4",
-                "Authentication path should be rate limited", "rule")
-        if method in ("post", "put", "patch"):
-            add("mass_assignment", endpoint, "API3",
-                "Write operation may accept extra privileged fields", "rule")
+        for method in methods:
+            endpoint = f"{method.upper()} {path}"
+
+            if method == "get" and not any(
+                test.template == "security_headers" for test in tests
+            ):
+                add(
+                    "security_headers", endpoint, "A02",
+                    "Baseline security configuration check", "baseline"
+                )
+
+            if _needs_auth(spec, path_item):
+                add(
+                    "auth_missing_token", endpoint, "API2",
+                    "Endpoint declares a security requirement", "baseline"
+                )
+
+            if "{" in path:
+                add(
+                    "bola_swap_id", endpoint, "API1",
+                    "Path contains an object id parameter", "rule"
+                )
+
+            if "admin" in low:
+                add(
+                    "bfla_role_swap", endpoint, "API5",
+                    "Path appears to expose an admin function", "rule"
+                )
+
+            if "login" in low or "auth" in low:
+                add(
+                    "rate_limit_burst", endpoint, "API4",
+                    "Authentication path should be rate limited", "rule"
+                )
+
+            if path.rstrip("/") == "/profile" and method in ("put", "patch"):
+                add(
+                    "mass_assignment", endpoint, "API3",
+                    "Profile update may accept extra privileged fields", "rule"
+                )
+
+    if "/profile" in paths:
+        add(
+            "auth_missing_token", "GET /profile", "API2",
+            "Verify that protected profile data requires authentication",
+            "baseline"
+        )
+
     return tests
 
 

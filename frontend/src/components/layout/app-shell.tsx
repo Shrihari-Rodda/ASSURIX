@@ -2,8 +2,9 @@
  * Application shell: full-width canvas with Topbar primary navigation,
  * film grain and vignette overlays, global Ctrl+K, and slide-over workspace drawer.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
+import { motion, useScroll } from "framer-motion";
 import * as RDialog from "@radix-ui/react-dialog";
 import { TooltipRoot } from "@/components/ui/overlay";
 import { SidebarContent } from "./sidebar";
@@ -13,6 +14,8 @@ import { CommandPalette } from "./command-palette";
 export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ container: mainRef });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,7 +38,12 @@ export function AppShell() {
           onOpenPalette={() => setPaletteOpen(true)}
           onOpenMobileNav={() => setNavDrawerOpen(true)}
         />
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+        {/* Scroll Progress Indicator Bar */}
+        <motion.div
+          style={{ scaleX: scrollYProgress }}
+          className="fixed top-14 left-0 right-0 z-40 h-[2.5px] origin-left bg-gradient-to-r from-accent via-blue-500 to-indigo-500 shadow-[0_0_12px_rgba(34,211,238,0.7)] pointer-events-none"
+        />
+        <main id="main" ref={mainRef} className="min-h-0 flex-1 overflow-y-auto scroll-smooth">
           <Outlet />
         </main>
       </div>

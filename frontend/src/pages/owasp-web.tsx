@@ -123,13 +123,17 @@ export default function OwaspWebPage() {
           <ErrorPanel error={coverageQuery.error} retry={() => coverageQuery.refetch()} context="OWASP Web coverage" />
         ) : (
           <div className="space-y-3">
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const meta = webControls.find((c) => c.id === cat.control);
               const isOpen = expanded[cat.control];
 
               return (
-                <div
+                <motion.div
                   key={cat.control}
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ type: "spring" as const, stiffness: 350, damping: 25, delay: (idx % 6) * 0.04 }}
                   className="glass-card rounded-2xl transition-all overflow-hidden"
                 >
                   <button
@@ -217,7 +221,7 @@ export default function OwaspWebPage() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               );
             })}
           </div>

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { FolderKanban, Plus, Archive, Globe, Tag, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { api, isDemoMode, QUERY_KEYS } from "@/services";
@@ -136,33 +137,42 @@ export default function ProjectsPage() {
         <EmptyState icon={FolderKanban} title="No projects" detail="Register a target to start security testing." action={<Button variant="primary" onClick={() => setDialogOpen(true)}><Plus size={13} aria-hidden /> New project</Button>} />
       ) : (
         <div className="grid gap-4 px-8 pb-8 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((p) => (
-            <Card key={p.id} tone={null} className="flex flex-col gap-3 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-display text-sm font-medium text-ink truncate">{p.name}</h3>
-                  <p className="font-mono text-2xs text-ink-muted truncate">{p.targetUrl}</p>
+          {filtered.map((p, idx) => (
+            <motion.div
+              key={p.id}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ type: "spring" as const, stiffness: 350, damping: 25, delay: (idx % 6) * 0.05 }}
+              className="flex"
+            >
+              <Card tone={null} className="flex flex-1 flex-col gap-3 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-sm font-medium text-ink truncate">{p.name}</h3>
+                    <p className="font-mono text-2xs text-ink-muted truncate">{p.targetUrl}</p>
+                  </div>
+                  {p.environment && <span className="chip-tone rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">{p.environment}</span>}
                 </div>
-                {p.environment && <span className="chip-tone rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">{p.environment}</span>}
-              </div>
-              {p.description && <p className="text-2xs text-ink-muted line-clamp-2">{p.description}</p>}
-              <div className="flex flex-wrap items-center gap-2">
-                {p.releases.slice(-3).map((r) => (
-                  <span key={r.id} className="glass-box inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono text-[10px] text-ink-muted">
-                    <Tag size={9} aria-hidden />{r.version}
-                  </span>
-                ))}
-                <AddReleaseInline projectId={p.id} />
-              </div>
-              <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline pt-3">
-                <span className="font-mono text-[10px] text-ink-muted tnum">{p.owner ?? "No owner"} · {formatDateTime(p.createdAt)}</span>
-                <div className="flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => navigate(`/app/scans/new?project=${p.id}`)}><Globe size={11} aria-hidden /> Scan</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setArchiveId(p.id)}><Archive size={11} aria-hidden /></Button>
+                {p.description && <p className="text-2xs text-ink-muted line-clamp-2">{p.description}</p>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {p.releases.slice(-3).map((r) => (
+                    <span key={r.id} className="glass-box inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                      <Tag size={9} aria-hidden />{r.version}
+                    </span>
+                  ))}
+                  <AddReleaseInline projectId={p.id} />
                 </div>
-              </div>
-              {demo && <SyntheticTag className="self-start" />}
-            </Card>
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                  <span className="font-mono text-[10px] text-ink-muted tnum">{p.owner ?? "No owner"} · {formatDateTime(p.createdAt)}</span>
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => navigate(`/app/scans/new?project=${p.id}`)}><Globe size={11} aria-hidden /> Scan</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setArchiveId(p.id)}><Archive size={11} aria-hidden /></Button>
+                  </div>
+                </div>
+                {demo && <SyntheticTag className="self-start" />}
+              </Card>
+            </motion.div>
           ))}
         </div>
       )}

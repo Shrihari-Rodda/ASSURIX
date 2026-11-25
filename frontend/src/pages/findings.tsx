@@ -6,6 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
   Bot, Download, FileSearch, RefreshCw, Send, Sparkles
 } from "lucide-react";
@@ -339,7 +340,13 @@ export default function FindingsPage() {
       />
 
       {/* Filter and search bar */}
-      <div className="glass-card mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={{ type: "spring" as const, stiffness: 350, damping: 25 }}
+        className="glass-card mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
+      >
         <div className="flex flex-wrap items-center gap-3">
           <Input
             value={search}
@@ -368,9 +375,15 @@ export default function FindingsPage() {
             />
           </div>
         )}
-      </div>
+      </motion.div>
 
-      <div className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ type: "spring" as const, stiffness: 300, damping: 26, delay: 0.08 }}
+        className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2"
+      >
         <DataTable
           data={filtered}
           columns={columns}
@@ -389,7 +402,7 @@ export default function FindingsPage() {
           ariaLabel="Vulnerabilities table"
           pageSize={15}
         />
-      </div>
+      </motion.div>
 
       {/* Finding details drawer (item 12) */}
       <Drawer

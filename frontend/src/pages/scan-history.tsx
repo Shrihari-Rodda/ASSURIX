@@ -4,6 +4,7 @@
  * and decision. Filters by date, project and status.
  */
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Play } from "lucide-react";
 import { isDemoMode } from "@/services";
 import { useScans, useDecisions } from "@/hooks/use-scans";
@@ -61,7 +62,13 @@ export default function ScanHistoryPage() {
           </>
         }
       />
-      <div className="glass-card mx-8 my-4 flex flex-wrap items-center gap-3 rounded-2xl p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={{ type: "spring" as const, stiffness: 350, damping: 25 }}
+        className="glass-card mx-8 my-4 flex flex-wrap items-center gap-3 rounded-2xl p-4"
+      >
         <Segmented
           options={STATUS_OPTIONS}
           value={statusFilter as ScanStatus | null}
@@ -69,9 +76,15 @@ export default function ScanHistoryPage() {
           counts={Object.fromEntries(STATUS_OPTIONS.map((o) => [o.value, scans.filter((s) => s.status === o.value).length])) as Record<ScanStatus, number>}
           ariaLabel="Filter by scan status"
         />
-      </div>
+      </motion.div>
 
-      <div className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ type: "spring" as const, stiffness: 300, damping: 26, delay: 0.08 }}
+        className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2"
+      >
         <DataTable
           data={filtered}
           columns={columns}
@@ -88,7 +101,7 @@ export default function ScanHistoryPage() {
           ariaLabel="Scan history"
           pageSize={15}
         />
-      </div>
+      </motion.div>
       {demo && <div className="px-8 py-4"><SyntheticTag /></div>}
     </div>
   );

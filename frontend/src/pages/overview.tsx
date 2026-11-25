@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Verdict, SeverityChip, StatusChip, SectionHeader, GateBadge } from "@/components/ui/display";
-import { ErrorPanel, Skeleton, SyntheticTag, DemoTag } from "@/components/ui/feedback";
+import { ErrorPanel, Skeleton, DemoTag } from "@/components/ui/feedback";
 import { SeverityDonut, SeverityLegend, DecisionTrendChart } from "@/components/charts/charts";
 import { AnimatedNumber } from "@/components/ui/animated-counter";
 import { formatDateTime, formatDuration } from "@/utils/format";
@@ -27,23 +27,16 @@ import { useDecisions } from "@/hooks/use-scans";
 import type { Scan, SeverityCounts, GateState } from "@/types";
 import { cn } from "@/utils/cn";
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.07,
-      delayChildren: 0.05,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 14 },
-  show: {
+const scrollSectionVariants = {
+  hidden: { opacity: 0, y: 28 },
+  visible: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring", stiffness: 380, damping: 28 },
+    transition: {
+      type: "spring" as const,
+      stiffness: 280,
+      damping: 26,
+    },
   },
 };
 
@@ -96,12 +89,7 @@ export default function OverviewPage() {
   const coveragePercent = Math.round((executedControls / (totalControls || 1)) * 100);
 
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="show"
-      className="mx-auto w-full max-w-7xl px-6 md:px-8 py-6 space-y-6"
-    >
+    <div className="mx-auto w-full max-w-7xl px-6 md:px-8 py-6 space-y-6">
       <PageHeader
         index="06 / Overview"
         title="Release assurance overview"
@@ -122,8 +110,15 @@ export default function OverviewPage() {
         }
       />
 
-      {/* Release gate banner — floating frosted glass card */}
-      <motion.section variants={itemVariants} className="glass-card relative overflow-hidden rounded-2xl shadow-sm" aria-label="Latest release decision">
+      {/* Release gate banner — floating frosted glass card with scroll reveal */}
+      <motion.section
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+        variants={scrollSectionVariants}
+        className="glass-card relative overflow-hidden rounded-2xl border-t-4 border-t-blue-500 bg-gradient-to-b from-blue-50/50 via-white/85 to-white/95 dark:from-blue-950/20 dark:to-surface-1 border border-blue-200/80 dark:border-blue-900/30 shadow-[0_12px_36px_-6px_rgba(59,130,246,0.15),inset_0_1px_0_rgba(255,255,255,0.95)]"
+        aria-label="Latest release decision"
+      >
         {/* Top metadata pill bar */}
         <div className="flex items-center justify-between border-b border-hairline/60 px-7 py-2.5 bg-slate-50/60 dark:bg-white/[0.02]">
           <div className="flex items-center gap-2 text-2xs font-mono text-ink-muted">
@@ -242,44 +237,56 @@ export default function OverviewPage() {
       </motion.section>
 
       {/* KPI strip — highlighted frosted glass cards with animated counters */}
-      <motion.section variants={itemVariants} className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" aria-label="Key metrics">
-        {SEVERITY_ORDER.slice(0, 4).map((s) => {
+      <motion.section
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+        variants={scrollSectionVariants}
+        className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6"
+        aria-label="Key metrics"
+      >
+        {SEVERITY_ORDER.slice(0, 4).map((s, idx) => {
           const count = counts[s.toLowerCase() as keyof SeverityCounts];
-          const config = {
-            Critical: {
-              card: "bg-gradient-to-b from-red-50/80 via-white/85 to-white/95 border-red-200 dark:border-red-900/40 text-critical shadow-[0_4px_20px_-4px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-red-300",
-              badge: "bg-red-100/80 border-red-200 text-red-600",
-              icon: ShieldAlert,
-              desc: "Release blocker",
-            },
-            High: {
-              card: "bg-gradient-to-b from-orange-50/80 via-white/85 to-white/95 border-orange-200 dark:border-orange-900/40 text-high shadow-[0_4px_20px_-4px_rgba(249,115,22,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-orange-300",
-              badge: "bg-orange-100/80 border-orange-200 text-orange-600",
-              icon: AlertTriangle,
-              desc: "Prod blocker",
-            },
-            Medium: {
-              card: "bg-gradient-to-b from-amber-50/80 via-white/85 to-white/95 border-amber-200 dark:border-amber-900/40 text-medium shadow-[0_4px_20px_-4px_rgba(245,158,11,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-amber-300",
-              badge: "bg-amber-100/80 border-amber-200 text-amber-600",
-              icon: AlertCircle,
-              desc: "Max 3 allowed",
-            },
-            Low: {
-              card: "bg-gradient-to-b from-sky-50/80 via-white/85 to-white/95 border-sky-200 dark:border-sky-900/40 text-low shadow-[0_4px_20px_-4px_rgba(56,189,248,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-sky-300",
-              badge: "bg-sky-100/80 border-sky-200 text-sky-600",
-              icon: Info,
-              desc: "Hardening triage",
-            },
-          }[s];
+          const config = (
+            {
+              Critical: {
+                card: "border-t-4 border-t-rose-500 bg-gradient-to-b from-rose-50/70 via-white/85 to-white/95 dark:from-rose-950/25 dark:to-surface-1 border border-rose-200/80 dark:border-rose-900/40 text-critical shadow-[0_8px_25px_-4px_rgba(244,63,94,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-rose-300 hover:shadow-[0_12px_32px_-4px_rgba(244,63,94,0.22)]",
+                badge: "bg-rose-100/90 border border-rose-300/80 text-rose-600 shadow-xs",
+                icon: ShieldAlert,
+                desc: "Release blocker",
+              },
+              High: {
+                card: "border-t-4 border-t-orange-500 bg-gradient-to-b from-orange-50/70 via-white/85 to-white/95 dark:from-orange-950/25 dark:to-surface-1 border border-orange-200/80 dark:border-orange-900/40 text-high shadow-[0_8px_25px_-4px_rgba(249,115,22,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-orange-300 hover:shadow-[0_12px_32px_-4px_rgba(249,115,22,0.22)]",
+                badge: "bg-orange-100/90 border border-orange-300/80 text-orange-600 shadow-xs",
+                icon: AlertTriangle,
+                desc: "Prod blocker",
+              },
+              Medium: {
+                card: "border-t-4 border-t-amber-400 bg-gradient-to-b from-amber-50/70 via-white/85 to-white/95 dark:from-amber-950/25 dark:to-surface-1 border border-amber-200/80 dark:border-amber-900/40 text-medium shadow-[0_8px_25px_-4px_rgba(245,158,11,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-amber-300 hover:shadow-[0_12px_32px_-4px_rgba(245,158,11,0.22)]",
+                badge: "bg-amber-100/90 border border-amber-300/80 text-amber-600 shadow-xs",
+                icon: AlertCircle,
+                desc: "Max 3 allowed",
+              },
+              Low: {
+                card: "border-t-4 border-t-sky-400 bg-gradient-to-b from-sky-50/70 via-white/85 to-white/95 dark:from-sky-950/25 dark:to-surface-1 border border-sky-200/80 dark:border-sky-900/40 text-low shadow-[0_8px_25px_-4px_rgba(56,189,248,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-sky-300 hover:shadow-[0_12px_32px_-4px_rgba(56,189,248,0.22)]",
+                badge: "bg-sky-100/90 border border-sky-300/80 text-sky-600 shadow-xs",
+                icon: Info,
+                desc: "Hardening triage",
+              },
+            } as Record<string, { card: string; badge: string; icon: typeof ShieldAlert; desc: string }>
+          )[s];
           if (!config) return null;
           const Icon = config.icon;
 
           return (
             <motion.div
               key={s}
+              initial={{ opacity: 0, y: 18, scale: 0.95 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ type: "spring" as const, stiffness: 380, damping: 24, delay: idx * 0.05 }}
               whileHover={{ y: -4, scale: 1.01 }}
-              transition={{ type: "spring", stiffness: 450, damping: 25 }}
-              className={cn("glass-card rounded-2xl flex flex-col justify-between p-5 cursor-pointer", config.card)}
+              className={cn("glass-card rounded-2xl flex flex-col justify-between p-5 cursor-pointer backdrop-blur-xl", config.card)}
               onClick={() => navigate(`/app/findings?severity=${s}`)}
             >
               <div className="flex items-center justify-between gap-2">
@@ -303,14 +310,17 @@ export default function OverviewPage() {
 
         {/* Tests Executed Box */}
         <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.95 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ type: "spring" as const, stiffness: 380, damping: 24, delay: 0.22 }}
           whileHover={{ y: -4, scale: 1.01 }}
-          transition={{ type: "spring", stiffness: 450, damping: 25 }}
-          className="glass-card rounded-2xl flex flex-col justify-between p-5 bg-gradient-to-b from-blue-50/80 via-white/85 to-white/95 border-blue-200 dark:border-blue-900/40 shadow-[0_4px_20px_-4px_rgba(59,130,246,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-blue-300 cursor-pointer"
+          className="glass-card rounded-2xl flex flex-col justify-between p-5 border-t-4 border-t-purple-500 bg-gradient-to-b from-purple-50/70 via-white/85 to-white/95 dark:from-purple-950/25 dark:to-surface-1 border border-purple-200/80 dark:border-purple-900/40 shadow-[0_8px_25px_-4px_rgba(168,85,247,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-purple-300 hover:shadow-[0_12px_32px_-4px_rgba(168,85,247,0.22)] cursor-pointer backdrop-blur-xl"
           onClick={() => navigate("/app/inventory")}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="micro-label font-bold text-ink-muted">Tests Executed</span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-blue-100/80 border-blue-200 text-blue-600 shadow-2xs">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-purple-100/90 border-purple-300/80 text-purple-600 shadow-xs">
               <CheckCircle2 size={14} aria-hidden />
             </span>
           </div>
@@ -327,14 +337,17 @@ export default function OverviewPage() {
 
         {/* Scan Duration Box */}
         <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.95 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ type: "spring" as const, stiffness: 380, damping: 24, delay: 0.28 }}
           whileHover={{ y: -4, scale: 1.01 }}
-          transition={{ type: "spring", stiffness: 450, damping: 25 }}
-          className="glass-card rounded-2xl flex flex-col justify-between p-5 bg-gradient-to-b from-emerald-50/80 via-white/85 to-white/95 border-emerald-200 dark:border-emerald-900/40 shadow-[0_4px_20px_-4px_rgba(16,185,129,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300 cursor-pointer"
+          className="glass-card rounded-2xl flex flex-col justify-between p-5 border-t-4 border-t-emerald-400 bg-gradient-to-b from-emerald-50/70 via-white/85 to-white/95 dark:from-emerald-950/25 dark:to-surface-1 border border-emerald-200/80 dark:border-emerald-900/40 shadow-[0_8px_25px_-4px_rgba(16,185,129,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300 hover:shadow-[0_12px_32px_-4px_rgba(16,185,129,0.22)] cursor-pointer backdrop-blur-xl"
           onClick={() => navigate("/app/scans")}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="micro-label font-bold text-ink-muted">Scan Duration</span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-emerald-100/80 border-emerald-200 text-emerald-600 shadow-2xs">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-emerald-100/90 border-emerald-300/80 text-emerald-600 shadow-xs">
               <Clock size={14} aria-hidden />
             </span>
           </div>
@@ -351,9 +364,15 @@ export default function OverviewPage() {
       </motion.section>
 
       {/* Charts Section */}
-      <motion.div variants={itemVariants} className="grid gap-6 lg:grid-cols-12">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+        variants={scrollSectionVariants}
+        className="grid gap-6 lg:grid-cols-12"
+      >
         {/* Findings distribution */}
-        <Card className="p-6 lg:col-span-5" interactive={false}>
+        <Card className="p-6 lg:col-span-5 border-t-4 border-t-purple-500 bg-gradient-to-b from-purple-50/40 via-white/85 to-white/95 dark:from-purple-950/25 dark:to-surface-1 border border-purple-200/80 dark:border-purple-900/30 shadow-[0_10px_30px_-5px_rgba(168,85,247,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl" interactive={false}>
           <SectionHeader index="06.1" title="Findings by severity" />
           <SeverityDonut counts={counts} total={totalFindings} />
           <div className="mt-2">
@@ -362,7 +381,7 @@ export default function OverviewPage() {
         </Card>
 
         {/* Decision trend */}
-        <Card className="p-6 lg:col-span-7" interactive={false}>
+        <Card className="p-6 lg:col-span-7 border-t-4 border-t-blue-500 bg-gradient-to-b from-blue-50/40 via-white/85 to-white/95 dark:from-blue-950/25 dark:to-surface-1 border border-blue-200/80 dark:border-blue-900/30 shadow-[0_10px_30px_-5px_rgba(59,130,246,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl" interactive={false}>
           <SectionHeader index="06.2" title="Decision trend" hint="blocking findings per scan" />
           {scansQuery.isLoading ? (
             <Skeleton className="h-44" />
@@ -385,9 +404,15 @@ export default function OverviewPage() {
       </motion.div>
 
       {/* Streamlined Findings & Components */}
-      <motion.div variants={itemVariants} className="grid gap-6 lg:grid-cols-12">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+        variants={scrollSectionVariants}
+        className="grid gap-6 lg:grid-cols-12"
+      >
         {/* Recent findings */}
-        <Card className="p-6 lg:col-span-7" interactive={false}>
+        <Card className="p-6 lg:col-span-7 border-t-4 border-t-rose-500 bg-gradient-to-b from-rose-50/40 via-white/85 to-white/95 dark:from-rose-950/25 dark:to-surface-1 border border-rose-200/80 dark:border-rose-900/30 shadow-[0_10px_30px_-5px_rgba(244,63,94,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl" interactive={false}>
           <SectionHeader
             index="06.3"
             title="Recent findings"
@@ -407,8 +432,14 @@ export default function OverviewPage() {
             <p className="py-6 text-2xs text-ink-muted">No failed findings in the latest scan.</p>
           ) : (
             <ul className="flex flex-col gap-2 pt-2">
-              {failedFindings.slice(0, 4).map((f) => (
-                <li key={f.id}>
+              {failedFindings.slice(0, 4).map((f, idx) => (
+                <motion.li
+                  key={f.id}
+                  initial={{ opacity: 0, x: -14 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ type: "spring" as const, stiffness: 350, damping: 26, delay: idx * 0.05 }}
+                >
                   <Link
                     to={`/app/findings?finding=${f.id}`}
                     className="glass-box flex items-center gap-3 px-4 py-3 transition-all hover:translate-x-1"
@@ -418,14 +449,14 @@ export default function OverviewPage() {
                     <span className="min-w-0 flex-1 truncate text-xs text-ink font-medium">{f.title}</span>
                     <span className="hidden font-mono text-2xs text-ink-muted xl:inline truncate max-w-xs">{f.endpoint}</span>
                   </Link>
-                </li>
+                </motion.li>
               ))}
             </ul>
           )}
         </Card>
 
         {/* Affected components */}
-        <Card className="p-6 lg:col-span-5" interactive={false}>
+        <Card className="p-6 lg:col-span-5 border-t-4 border-t-teal-500 bg-gradient-to-b from-teal-50/40 via-white/85 to-white/95 dark:from-teal-950/25 dark:to-surface-1 border border-teal-200/80 dark:border-teal-900/30 shadow-[0_10px_30px_-5px_rgba(20,184,166,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl" interactive={false}>
           <SectionHeader
             index="06.4"
             title="Affected components"
@@ -439,10 +470,17 @@ export default function OverviewPage() {
             <p className="py-4 text-2xs text-ink-muted">None — no failed findings.</p>
           ) : (
             <ul className="flex flex-col gap-2 pt-2">
-              {affected.slice(0, 4).map((endpoint) => (
-                <li key={endpoint} className="glass-box font-mono text-2xs text-ink px-3.5 py-2.5 truncate">
+              {affected.slice(0, 4).map((endpoint, idx) => (
+                <motion.li
+                  key={endpoint}
+                  initial={{ opacity: 0, x: 14 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ type: "spring" as const, stiffness: 350, damping: 26, delay: idx * 0.05 }}
+                  className="glass-box font-mono text-2xs text-ink px-3.5 py-2.5 truncate"
+                >
                   {endpoint}
-                </li>
+                </motion.li>
               ))}
               {affected.length > 4 && (
                 <li className="text-2xs text-ink-muted pt-1">
@@ -465,7 +503,14 @@ export default function OverviewPage() {
       </motion.div>
 
       {/* Recent scans strip */}
-      <motion.section variants={itemVariants} className="space-y-4" aria-label="Recent scans">
+      <motion.section
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+        variants={scrollSectionVariants}
+        className="space-y-4"
+        aria-label="Recent scans"
+      >
         <SectionHeader
           index="06.5"
           title="Recent scans"
@@ -479,17 +524,27 @@ export default function OverviewPage() {
           <Skeleton className="h-20" />
         ) : (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {scans.slice(0, 3).map((s) => {
+            {scans.slice(0, 3).map((s, idx) => {
               const d = decisions[s.id];
+              const scanThemes = [
+                "border-t-4 border-t-blue-500 bg-gradient-to-b from-blue-50/50 via-white/85 to-white/95 border-blue-200/80 shadow-[0_10px_28px_-4px_rgba(59,130,246,0.15),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-blue-300",
+                "border-t-4 border-t-purple-500 bg-gradient-to-b from-purple-50/50 via-white/85 to-white/95 border-purple-200/80 shadow-[0_10px_28px_-4px_rgba(168,85,247,0.15),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-purple-300",
+                "border-t-4 border-t-emerald-500 bg-gradient-to-b from-emerald-50/50 via-white/85 to-white/95 border-emerald-200/80 shadow-[0_10px_28px_-4px_rgba(16,185,129,0.15),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300",
+              ];
+              const cardTheme = scanThemes[idx % scanThemes.length];
+
               return (
                 <motion.li
                   key={s.id}
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ type: "spring" as const, stiffness: 380, damping: 25, delay: idx * 0.07 }}
                   whileHover={{ y: -3 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
                 >
                   <Link
                     to={s.status === "completed" ? `/app/release-gate?scan=${s.id}` : `/app/scans/${s.id}`}
-                    className="glass-card rounded-2xl block p-5 transition-all hover:shadow-md"
+                    className={cn("glass-card rounded-2xl block p-5 transition-all hover:shadow-lg backdrop-blur-xl", cardTheme)}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-2xs font-bold text-accent">{s.id}</span>
@@ -508,7 +563,7 @@ export default function OverviewPage() {
       </motion.section>
 
       {scansQuery.isError ? <ErrorPanel error={scansQuery.error} retry={() => scansQuery.refetch()} context="scan list" /> : null}
-    </motion.div>
+    </div>
   );
 }
 

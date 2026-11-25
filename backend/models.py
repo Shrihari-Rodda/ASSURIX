@@ -1,4 +1,4 @@
-"""Pydantic models and frozen shared constants for ReleaseGate.
+"""Pydantic models and frozen shared constants for Assurix.
 
 The constants in this file (TEMPLATE_CONTROLS, SEVERITY_BY_TEMPLATE,
 TITLE_BY_TEMPLATE, REMEDIATION_BY_TEMPLATE, CONTROLS) are the contract

@@ -1,4 +1,4 @@
-"""SQLite persistence layer for ReleaseGate.
+"""SQLite persistence layer for Assurix.
 
 Standard-library sqlite3 only (no ORM). Every piece of evidence written
 through this module is masked first (masking.mask). Credentials are stored
@@ -25,7 +25,7 @@ from backend.models import (
 )
 from backend.rules import DEFAULT_POLICY, POLICY_FILE, ensure_default_policy
 
-DB_PATH = Path(__file__).resolve().parent.parent / "releasegate.db"
+DB_PATH = Path(__file__).resolve().parent.parent / "assurix.db"
 
 EVIDENCE_TRUNCATE = 1500  # max chars per request/response body excerpt
 

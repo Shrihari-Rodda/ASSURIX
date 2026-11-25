@@ -1,4 +1,4 @@
-"""ReleaseGate FastAPI application.
+"""Assurix FastAPI application.
 
 Projects, test plans, runs (background execution), findings, evidence,
 coverage, diffs, reports, chat and policy. The engine (backend.engine)
@@ -33,7 +33,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ReleaseGate", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Assurix", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -236,7 +236,7 @@ def health() -> dict:
     ai_enabled, provider = _ai_flags()
     return {
         "status": "ok",
-        "app": "ReleaseGate",
+        "app": "Assurix",
         "engine_available": _engine_runner() is not None,
         "ai_enabled": ai_enabled,
         "ai_provider": provider,
@@ -405,7 +405,7 @@ def get_report(rid: int, fmt: str = "html"):
         return HTMLResponse(html)
     return Response(content=pdf_bytes, media_type="application/pdf",
                     headers={"Content-Disposition":
-                             f'inline; filename="releasegate-run-{rid}.pdf"'})
+                             f'inline; filename="assurix-run-{rid}.pdf"'})
 
 
 def _deterministic_answer(run_id: int, ctx: dict) -> str:

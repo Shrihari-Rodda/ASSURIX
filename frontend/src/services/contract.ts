@@ -17,6 +17,7 @@
  */
 import type {
   ApiEndpoint,
+  AttackPathPayload,
   ChatAnswer,
   ChatMessage,
   Comparison,
@@ -95,6 +96,9 @@ export interface AssurixApi {
   // ---- inventory ----
   getInventory(scanId: string): Promise<ApiEndpoint[]>;
 
+  // ---- attack paths ----
+  getAttackPaths(scanId: string): Promise<AttackPathPayload>;
+
   // ---- reports ----
   /** Direct backend report URL, or null when the backend cannot serve that format. */
   getReportUrl(scanId: string, fmt: "html" | "pdf"): Promise<string | null>;
@@ -126,6 +130,7 @@ export const QUERY_KEYS = {
   decision: (id: string) => ["decision", id] as const,
   comparison: (a: string, b: string) => ["comparison", a, b] as const,
   inventory: (id: string) => ["inventory", id] as const,
+  attackPaths: (id: string) => ["attack-paths", id] as const,
   policy: ["policy"] as const,
   notifications: ["notifications"] as const,
 };

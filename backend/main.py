@@ -19,6 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 
+from backend import attack_paths as attack_paths_mod
 from backend import coverage as coverage_mod
 from backend import db, diff as diff_mod, report, rules
 from backend.models import ChatIn, PlannedTest, ProjectIn, RunIn
@@ -600,6 +601,20 @@ def get_coverage(rid: int) -> dict:
     return {"run_id": rid, "coverage": cov}
 
 
+@app.get("/runs/{rid}/attack-paths")
+def get_attack_paths(rid: int) -> dict:
+    """Deterministic attack-path graph generated from stored findings."""
+    run = db.get_run(rid)
+    if run is None:
+        raise HTTPException(404, f"Run {rid} not found")
+    findings = db.get_findings(rid)
+    planned = db.load_planned_tests(rid, is_run=True)
+    project = db.get_project(run["project_id"]) or {}
+    payload = attack_paths_mod.build_attack_paths(rid, findings, planned, project)
+    db.save_attack_paths(rid, payload)
+    return payload
+
+
 @app.get("/runs/{a}/diff/{b}")
 def get_diff(a: int, b: int) -> dict:
     """Retest diff: run a (before) vs run b (after)."""
@@ -631,7 +646,7 @@ def get_report(rid: int, fmt: str = "html"):
         return HTMLResponse(html)
     return Response(content=pdf_bytes, media_type="application/pdf",
                     headers={"Content-Disposition":
-                             f'inline; filename="assurix-run-{rid}.pdf"'})
+                             f'attachment; filename="assurix-run-{rid}.pdf"'})
 
 
 def _deterministic_answer(run_id: int, ctx: dict) -> str:

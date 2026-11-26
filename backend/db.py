@@ -94,6 +94,11 @@ CREATE TABLE IF NOT EXISTS ai_cache (
     key TEXT PRIMARY KEY,
     output TEXT
 );
+CREATE TABLE IF NOT EXISTS attack_path (
+    run_id INTEGER PRIMARY KEY,
+    payload TEXT NOT NULL,
+    generated_at TEXT NOT NULL
+);
 """
 
 
@@ -321,6 +326,28 @@ def get_decision(rid: int) -> Optional[dict]:
     with closing(connect()) as conn:
         row = conn.execute("SELECT decision FROM run WHERE id=?", (rid,)).fetchone()
     return _loads(row["decision"] if row else None, None)
+
+
+# --------------------------------------------------------- attack paths ----
+
+
+def save_attack_paths(rid: int, payload: dict) -> None:
+    """Persist the generated attack-path payload for a run."""
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            "INSERT INTO attack_path (run_id, payload, generated_at) VALUES (?,?,?)"
+            " ON CONFLICT(run_id) DO UPDATE SET payload=excluded.payload,"
+            " generated_at=excluded.generated_at",
+            (rid, _dumps(payload), payload.get("generated_at") or _now()),
+        )
+
+
+def get_attack_paths(rid: int) -> Optional[dict]:
+    """Return the persisted attack-path payload for a run, if generated."""
+    with closing(connect()) as conn:
+        row = conn.execute(
+            "SELECT payload FROM attack_path WHERE run_id=?", (rid,)).fetchone()
+    return _loads(row["payload"] if row else None, None)
 
 
 # -------------------------------------------------------- planned tests ----

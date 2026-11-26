@@ -10,6 +10,7 @@
  */
 import type {
   ApiEndpoint,
+  AttackPathPayload,
   ChatAnswer,
   ChatMessage,
   CoverageReport,
@@ -368,6 +369,29 @@ export const mockApi: AssurixApi = {
     const scan = requireScan(state, scanId);
     const spec = scan.projectId ? await this.getSpec(scan.projectId) : null;
     return buildInventory(summariseSpec(spec).paths, state.findings[scanId] ?? []);
+  },
+
+  async getAttackPaths(scanId: string): Promise<AttackPathPayload> {
+    await latency();
+    const state = loadState();
+    requireScan(state, scanId);
+    const failed = (state.findings[scanId] ?? []).filter((f) => f.status === "failed");
+    return {
+      runId: scanId,
+      generatedAt: new Date().toISOString(),
+      summary: {
+        failedFindings: failed.length,
+        totalPaths: 0,
+        confirmedComponentPaths: 0,
+        potentialPaths: 0,
+        highestRisk: "Low",
+        note: "Demo mode does not generate backend attack paths. Use backend mode for evidence-backed attack-path mapping.",
+      },
+      nodes: [],
+      edges: [],
+      paths: [],
+      relationships: [],
+    };
   },
 
   async getReportUrl(): Promise<string | null> {

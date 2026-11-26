@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Download, Printer,
+  Download,
 } from "lucide-react";
 import { api, QUERY_KEYS, isDemoMode } from "@/services";
 import {
@@ -68,7 +68,15 @@ export default function ReportsPage() {
     });
   }, [selectedScan, findingsQuery.data, coverageQuery.data, decisionQuery.data, policyQuery.data, comparisonQuery.data, baselineScan, demo]);
 
-  const handlePrint = () => {
+  const handleDownloadPdf = async () => {
+    if (!scanId) return;
+    if (!demo) {
+      const url = await api.getReportUrl(scanId, "pdf");
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
     window.print();
   };
 
@@ -105,8 +113,8 @@ export default function ReportsPage() {
               <Button variant="secondary" onClick={handleDownloadJson} disabled={!reportDoc}>
                 <Download size={13} /> Export JSON
               </Button>
-              <Button variant="primary" onClick={handlePrint} disabled={!reportDoc}>
-                <Printer size={13} /> Print / Save PDF
+              <Button variant="primary" onClick={handleDownloadPdf} disabled={!reportDoc}>
+                <Download size={13} /> Download PDF
               </Button>
             </div>
           }

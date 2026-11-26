@@ -1,7 +1,7 @@
 /**
  * ASSURIX application root: React Router, TanStack Query, Sonner toasts,
  * and the Radix tooltip provider. The routing tree maps every sidebar item
- * to a real page or an explicit PlannedPage — zero dead links.
+ * to a real page — zero dead links and no placeholder navigation.
  */
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -9,7 +9,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { TooltipRoot } from "@/components/ui/overlay";
 import { PageSkeleton } from "@/components/ui/feedback";
-import { PlannedPage } from "@/components/ui/planned";
 import AppShell from "@/components/layout/app-shell";
 
 const Overview = lazy(() => import("@/pages/overview"));
@@ -25,6 +24,8 @@ const ReleaseGate = lazy(() => import("@/pages/release-gate"));
 const Retest = lazy(() => import("@/pages/retest"));
 const EvidenceVault = lazy(() => import("@/pages/evidence-vault"));
 const Reports = lazy(() => import("@/pages/reports"));
+const AttackPaths = lazy(() => import("@/pages/attack-paths"));
+const Settings = lazy(() => import("@/pages/settings"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,16 +58,9 @@ export default function App() {
               <Route path="retest" element={<Suspense fallback={<Loading />}><Retest /></Suspense>} />
               <Route path="evidence" element={<Suspense fallback={<Loading />}><EvidenceVault /></Suspense>} />
               <Route path="reports" element={<Suspense fallback={<Loading />}><Reports /></Suspense>} />
-              {/* P1 Planned */}
-              <Route path="remediation" element={<PlannedPage title="Remediation workspace" index="20" what="Kanban board with drag-and-drop backed by spring physics. Cards move to Verified only after a backend-confirmed retest." priority="P1" />} />
-              <Route path="policy" element={<PlannedPage title="Security policy" index="23" what="Policy list, severity limits, mandatory test IDs, evidence requirement, scanner-error handling. Backend validates and audits changes." priority="P1" />} />
-              <Route path="passport" element={<PlannedPage title="Digital release passport" index="24" what="Backend-issued evidence manifest fingerprint with download and optional verification QR. A hash is not a signature or a guarantee of security." priority="P1" />} />
-              <Route path="releases" element={<PlannedPage title="Release history" index="26" what="Chronological releases with scan status, decision, policy version, evidence reference, finding counts and comparison links." priority="P1" />} />
-              {/* P2 Planned */}
-              <Route path="risk-map" element={<PlannedPage title="Application risk map" index="16" what="React Flow graph of components and endpoints derived from the actual inventory, with severity legend, zoom, pan and linked findings." priority="P2" />} />
-              <Route path="integrations" element={<PlannedPage title="Integrations" index="27" what="Cards for ZAP, Bandit, pip-audit, API test runner, GitHub and CI/CD with connection status and tool versions." priority="P2" />} />
-              <Route path="audit" element={<PlannedPage title="Audit logs & team" index="29" what="Audit table (actor, action, target, timestamp, outcome) and team table. The backend enforces permissions; UI hiding is not access control." priority="P2" />} />
-              <Route path="settings" element={<PlannedPage title="Settings & documentation" index="30" what="Profile, theme, preferences, report options, API connection status, supported tests, user guide, limitations and keyboard shortcuts." priority="P2" />} />
+              <Route path="attack-paths" element={<Suspense fallback={<Loading />}><AttackPaths /></Suspense>} />
+              <Route path="risk-map" element={<Navigate to="../attack-paths" replace />} />
+              <Route path="settings" element={<Suspense fallback={<Loading />}><Settings /></Suspense>} />
             </Route>
             <Route path="*" element={<Navigate to="/app/overview" replace />} />
           </Routes>

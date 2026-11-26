@@ -312,6 +312,81 @@ export interface ReportDocument {
   assembler: string;
 }
 
+/* ---------- attack paths ---------- */
+
+export type AttackPathStatus = "confirmed_components" | "potential";
+export type AttackNodeKind = "entry" | "endpoint" | "vulnerability" | "resource" | "impact";
+
+export interface AttackPathNode {
+  id: string;
+  label: string;
+  kind: AttackNodeKind;
+  severity?: Severity;
+  endpoint?: string;
+  findingId?: string;
+  detail?: string;
+  x: number;
+  y: number;
+}
+
+export interface AttackPathEdge {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  kind: string;
+  pathIds: string[];
+  evidenceFindingIds: string[];
+}
+
+export interface AttackPath {
+  id: string;
+  name: string;
+  status: AttackPathStatus;
+  riskScore: number;
+  riskLevel: Severity;
+  likelihood: "low" | "medium" | "high";
+  confidence: "low" | "medium" | "high";
+  startingPoint: string;
+  nodeIds: string[];
+  edgeIds: string[];
+  findingIds: string[];
+  endpoints: string[];
+  steps: string[];
+  preconditions: string[];
+  evidence: string[];
+  impact: string;
+  remediation: string;
+  riskReasoning: string[];
+  validationNote: string;
+}
+
+export interface AttackPathRelationship {
+  id: string;
+  leftFindingId: string;
+  rightFindingId: string;
+  type: string;
+  reason: string;
+  status: string;
+}
+
+export interface AttackPathPayload {
+  runId: string;
+  generatedAt: string;
+  summary: {
+    failedFindings: number;
+    totalPaths: number;
+    confirmedComponentPaths: number;
+    potentialPaths: number;
+    highestRisk: Severity;
+    note: string;
+  };
+  nodes: AttackPathNode[];
+  edges: AttackPathEdge[];
+  paths: AttackPath[];
+  relationships: AttackPathRelationship[];
+}
+
 /* ---------- inventory ---------- */
 
 export interface ApiEndpoint {

@@ -126,3 +126,9 @@ resolved to a supported Gemini flash model automatically.
 ```
 
 Then open http://127.0.0.1:5174.
+
+## Master upgrade notes
+
+- Attack Paths: open **Attack paths** after a scan. The backend generates evidence-backed paths from failed findings only, persists them per run, and the UI supports pan/zoom, node selection, severity/endpoint filters, path highlighting, and SVG/PNG export.
+- Reports: **Reports -> Download PDF** generates a multi-page backend PDF with security posture chart, detailed findings, attack-path analysis, remediation roadmap, retest comparison, endpoint inventory, glossary and disclaimer.
+- Navigation is organised as Dashboard, Projects, API Inventory, Security Scans, Findings, Attack Paths, Retesting, Reports and Settings. Placeholder Planned pages were removed from navigation.

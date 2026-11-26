@@ -21,6 +21,7 @@ import { Segmented, Input, Select } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/overlay";
 import { CopyButton, DemoTag } from "@/components/ui/feedback";
 import { AiAnalyst } from "@/components/security/ai-analyst";
+import { EvidenceReplay } from "@/components/security/evidence-replay";
 import { CONTROL_BY_ID } from "@/data/catalog";
 import { useUrlParam } from "@/hooks/use-url-state";
 import { downloadText } from "@/utils/download";
@@ -332,6 +333,8 @@ export default function FindingsPage() {
                 Observed: {selectedFinding.observedSummary}. Expected: {selectedFinding.expectedBehaviour}
               </p>
             </div>
+
+            <EvidenceReplay finding={selectedFinding} />
 
             <div>
               <h4 className="micro-label mb-2">Business & Regulatory Impact</h4>

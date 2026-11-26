@@ -1,27 +1,22 @@
 /**
- * Application sidebar (spec item 03): collapsible grouped navigation with a
- * shared-layout cyan pill for the active route. Planned P1/P2 items render
- * disabled with an explanatory tooltip (never dead links).
+ * Application sidebar: collapsible grouped navigation with a shared-layout
+ * cyan pill for the active route. Only working product sections are listed.
  */
 import { NavLink } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   LayoutDashboard, FolderKanban, Radar, ShieldAlert, Globe, Braces, Network,
-  ShieldCheck, GitCompareArrows, FileSearch, FileText, Plus,
-  KanbanSquare, ScrollText, IdCard, History, Waypoints, Plug, ListChecks,
+  ShieldCheck, GitCompareArrows, FileSearch, FileText, Plus, Waypoints,
   Settings2, PanelLeftClose, PanelLeftOpen, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { spring } from "@/utils/motion";
-import { Tooltip } from "@/components/ui/overlay";
 import { isDemoMode } from "@/services/demo-mode";
 
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  planned?: boolean;
-  plannedNote?: string;
 }
 
 interface NavGroup {
@@ -31,43 +26,57 @@ interface NavGroup {
 
 const GROUPS: NavGroup[] = [
   {
-    label: "Workspace",
+    label: "Dashboard",
     items: [
-      { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
-      { to: "/app/projects", label: "Projects & targets", icon: FolderKanban },
-      { to: "/app/scans", label: "Scan history", icon: Radar },
-      { to: "/app/scans/new", label: "New scan", icon: Plus },
+      { to: "/app/overview", label: "Dashboard", icon: LayoutDashboard },
+      { to: "/app/projects", label: "Projects", icon: FolderKanban },
     ],
   },
   {
-    label: "Security intelligence",
+    label: "API Inventory",
     items: [
-      { to: "/app/findings", label: "Vulnerability centre", icon: ShieldAlert },
-      { to: "/app/owasp/web", label: "OWASP Web 2025", icon: Globe },
-      { to: "/app/owasp/api", label: "OWASP API 2023", icon: Braces },
       { to: "/app/inventory", label: "API inventory", icon: Network },
     ],
   },
   {
-    label: "Release assurance",
+    label: "Security Scans",
     items: [
-      { to: "/app/release-gate", label: "Release gate", icon: ShieldCheck },
-      { to: "/app/retest", label: "Retesting & comparison", icon: GitCompareArrows },
-      { to: "/app/evidence", label: "Evidence vault", icon: FileSearch },
-      { to: "/app/reports", label: "VAPT report centre", icon: FileText },
+      { to: "/app/scans/new", label: "New scan", icon: Plus },
+      { to: "/app/scans", label: "Scan history", icon: Radar },
     ],
   },
   {
-    label: "Planned",
+    label: "Findings",
     items: [
-      { to: "/app/remediation", label: "Remediation workspace", icon: KanbanSquare, planned: true, plannedNote: "P1 — remediation Kanban moves to Verified only after a backend-confirmed retest." },
-      { to: "/app/policy", label: "Security policy", icon: ScrollText, planned: true, plannedNote: "P1 — policy editing with backend validation and audit." },
-      { to: "/app/passport", label: "Release passport", icon: IdCard, planned: true, plannedNote: "P1 — backend-issued evidence manifest fingerprint." },
-      { to: "/app/releases", label: "Release history", icon: History, planned: true, plannedNote: "P1 — chronological releases with approval scope." },
-      { to: "/app/risk-map", label: "Risk map", icon: Waypoints, planned: true, plannedNote: "P2 — React Flow component graph derived from the inventory." },
-      { to: "/app/integrations", label: "Integrations", icon: Plug, planned: true, plannedNote: "P2 — ZAP, Bandit, pip-audit, CI status." },
-      { to: "/app/audit", label: "Audit logs & team", icon: ListChecks, planned: true, plannedNote: "P2 — backend-enforced permissions; UI hiding is not access control." },
-      { to: "/app/settings", label: "Settings", icon: Settings2, planned: true, plannedNote: "P2 — profile, preferences, docs and shortcuts." },
+      { to: "/app/findings", label: "Findings", icon: ShieldAlert },
+      { to: "/app/evidence", label: "Evidence vault", icon: FileSearch },
+      { to: "/app/owasp/web", label: "OWASP Web 2025", icon: Globe },
+      { to: "/app/owasp/api", label: "OWASP API 2023", icon: Braces },
+    ],
+  },
+  {
+    label: "Attack Paths",
+    items: [
+      { to: "/app/attack-paths", label: "Attack paths", icon: Waypoints },
+    ],
+  },
+  {
+    label: "Retesting",
+    items: [
+      { to: "/app/release-gate", label: "Release gate", icon: ShieldCheck },
+      { to: "/app/retest", label: "Retesting", icon: GitCompareArrows },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { to: "/app/reports", label: "Reports", icon: FileText },
+    ],
+  },
+  {
+    label: "Settings",
+    items: [
+      { to: "/app/settings", label: "Settings", icon: Settings2 },
     ],
   },
 ];
@@ -134,22 +143,11 @@ export function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; 
                         )}
                         <Icon size={15} className={cn("relative z-10 shrink-0", isActive ? "text-blue-600 dark:text-accent" : "text-ink-muted group-hover:text-ink")} aria-hidden />
                         {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
-                        {!collapsed && item.planned && <span className="relative z-10 ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-ink-muted/70 bg-surface-2 px-1.5 py-0.5 rounded-md border border-hairline">Planned</span>}
                       </>
                     )}
                   </NavLink>
                 );
-                return (
-                  <li key={item.to}>
-                    {item.planned ? (
-                      <Tooltip content={item.plannedNote ?? "Planned"} side="right">
-                        {link}
-                      </Tooltip>
-                    ) : (
-                      link
-                    )}
-                  </li>
-                );
+                return <li key={item.to}>{link}</li>;
               })}
             </ul>
           </div>

@@ -14,6 +14,7 @@ import { CONTROL_CATALOG } from "@/data/catalog";
 import { ApiError, ContractViolationError } from "@/types";
 import type {
   ApiEndpoint,
+  AttackPathPayload,
   ChatAnswer,
   ChatMessage,
   ComparisonEntry,
@@ -627,6 +628,28 @@ async function getInventory(scanId: string): Promise<ApiEndpoint[]> {
   return buildInventory(summariseSpec(spec).paths, findings);
 }
 
+async function getAttackPaths(scanId: string): Promise<AttackPathPayload> {
+  const raw = await request<unknown>(`/runs/${encodeURIComponent(scanId)}/attack-paths`);
+  const body = camelled(raw);
+  if (!body) throw new ContractViolationError("GET /runs/{id}/attack-paths did not return an object.");
+  return {
+    runId: str(pick(body, "runId")) ?? scanId,
+    generatedAt: str(pick(body, "generatedAt")) ?? new Date().toISOString(),
+    summary: (pick(body, "summary") as AttackPathPayload["summary"]) ?? {
+      failedFindings: 0,
+      totalPaths: 0,
+      confirmedComponentPaths: 0,
+      potentialPaths: 0,
+      highestRisk: "Low",
+      note: "No attack-path summary was returned.",
+    },
+    nodes: listOf(pick(body, "nodes")) as AttackPathPayload["nodes"],
+    edges: listOf(pick(body, "edges")) as AttackPathPayload["edges"],
+    paths: listOf(pick(body, "paths")) as AttackPathPayload["paths"],
+    relationships: listOf(pick(body, "relationships")) as AttackPathPayload["relationships"],
+  };
+}
+
 async function getReportUrl(scanId: string, fmt: "html" | "pdf"): Promise<string | null> {
   return `${apiBaseUrl()}/runs/${encodeURIComponent(scanId)}/report?fmt=${fmt}`;
 }
@@ -724,6 +747,7 @@ export const backendApi: AssurixApi = {
   getDecision,
   getComparison,
   getInventory,
+  getAttackPaths,
   getReportUrl,
   getRunSummary,
   getPolicy,

@@ -9,7 +9,7 @@ import { motion } from "framer-motion";
 import { FolderKanban, Plus, Archive, Globe, Tag, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { api, isDemoMode, QUERY_KEYS } from "@/services";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Field, Checkbox } from "@/components/ui/form";
@@ -141,6 +141,12 @@ export default function ProjectsPage() {
         tag={demo ? <DemoTag /> : undefined}
         actions={<Button variant="primary" magnetic onClick={() => setDialogOpen(true)}><Plus size={13} aria-hidden /> New project</Button>}
       />
+      <CommandStrip items={[
+        { label: "Active projects", value: projects.length, detail: "Registered authorised targets", tone: "accent" },
+        { label: "Visible now", value: filtered.length, detail: search ? `Filtered by “${search}”` : "No search filter applied", tone: "muted" },
+        { label: "With releases", value: projects.filter((p) => p.releases.length > 0).length, detail: "Projects carrying release labels", tone: "success" },
+        { label: "Mode", value: demo ? "DEMO" : "LIVE", detail: demo ? "Synthetic fixture service" : "Backend project registry", tone: demo ? "medium" : "accent" },
+      ]} />
       <div className="px-8 py-4">
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search projects…" className="max-w-sm" />
       </div>

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSelectedScan, useScanEvidence } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/table";
 import { Drawer } from "@/components/ui/overlay";
@@ -139,7 +139,13 @@ export default function EvidenceVaultPage() {
       />
 
       {/* Filter bar */}
-      <div className="glass-card mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
+      <CommandStrip items={[
+        { label: "Evidence records", value: evidenceList.length, detail: "Masked proof stored for scan", tone: "accent" },
+        { label: "Visible", value: filtered.length, detail: search ? `Filtered by “${search}”` : "No search filter", tone: "muted" },
+        { label: "Selected", value: selectedEvidence?.id ?? "None", detail: selectedEvidence ? "Inspecting stored evidence" : "Select a record to inspect", tone: selectedEvidence ? "success" : "medium" },
+        { label: "Scan", value: scanId ?? "None", detail: "Evidence source run", tone: "accent" },
+      ]} />
+      <div className="product-panel mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
         <div className="flex flex-wrap items-center gap-3">
           <Input
             value={search}
@@ -161,7 +167,7 @@ export default function EvidenceVaultPage() {
         </div>
       </div>
 
-      <div className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2">
+      <div className="product-panel mx-8 mb-8 rounded-2xl overflow-hidden p-2">
         <DataTable
           data={filtered}
           columns={columns}

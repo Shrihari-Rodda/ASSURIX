@@ -1,8 +1,9 @@
 /**
- * Page chrome: breadcrumb-derived header with kinetic title reveal,
- * editorial index marker, and right-side actions.
+ * ASSURIX 4.0 page chrome: a calm eyebrow + large title header over the shared
+ * aurora, and clean stat tiles. All layout lives in the `ax-*` classes.
  */
 import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { RevealTitle } from "./display";
 
@@ -23,25 +24,57 @@ export function PageHeader({
 }) {
   const titleLines = lines ?? [title];
   return (
-    <div className="hairline-b relative">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-8 pb-6 pt-6">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-2xs text-ink-muted tnum">{index}</span>
-            {tag}
-          </div>
-          <RevealTitle lines={titleLines} className="mt-2 text-2xl sm:text-3xl" />
-          {description ? <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-muted">{description}</p> : null}
+    <header className="ax-head">
+      <div className="ax-head-glow" aria-hidden />
+      <div className="ax-head-main">
+        <div className="ax-eyebrow">
+          <span className="ax-eyebrow-pill">{index}</span>
+          {tag}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        <RevealTitle lines={titleLines} className="ax-title" />
+        {description ? <p className="ax-lede">{description}</p> : null}
       </div>
+      {actions ? <div className="ax-head-actions">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function CommandStrip({
+  items,
+}: {
+  items: { label: string; value: React.ReactNode; detail?: string; tone?: "accent" | "critical" | "medium" | "success" | "muted" }[];
+}) {
+  const toneClass = {
+    accent: "text-accent",
+    critical: "text-critical",
+    medium: "text-medium",
+    success: "text-success",
+    muted: "text-ink",
+  } as const;
+  const reduced = useReducedMotion();
+  return (
+    <div className="ax-stats">
+      {items.map((item, i) => (
+        <motion.div
+          key={item.label}
+          initial={reduced ? false : { opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+          className="ax-panel ax-stat"
+        >
+          <p className="ax-stat-label">{item.label}</p>
+          <p className={`ax-stat-value ${toneClass[item.tone ?? "muted"]}`}>{item.value}</p>
+          {item.detail ? <p className="ax-stat-detail">{item.detail}</p> : null}
+        </motion.div>
+      ))}
     </div>
   );
 }
 
 export function Breadcrumbs({ items }: { items: { label: string; to?: string }[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 px-8 pt-4 text-2xs text-ink-muted">
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 px-6 pt-5 text-xs text-ink-muted md:px-8">
       {items.map((item, i) => (
         <span key={item.label + i} className="flex items-center gap-1.5">
           {i > 0 && <ChevronRight size={11} aria-hidden className="opacity-50" />}

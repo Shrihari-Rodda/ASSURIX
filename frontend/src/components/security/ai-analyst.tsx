@@ -118,7 +118,7 @@ export function AiAnalyst({
       }
     >
       <div className="border-b border-ai/25 bg-ai/10 px-6 py-2.5">
-        <p className="text-2xs leading-relaxed text-[#C4B5FD]">
+        <p className="text-2xs leading-relaxed text-ai">
           AI-generated content. The analyst is assistive only: it cannot create findings, change severity, or alter the release decision — those come exclusively from the deterministic engine and policy.
         </p>
       </div>
@@ -155,7 +155,7 @@ export function AiAnalyst({
                   <div className="max-w-full rounded-[4px] rounded-bl-none border border-ai/30 bg-ai/10 px-3.5 py-3">
                     <div className="mb-1.5 flex items-center gap-2">
                       <Bot size={12} className="text-ai" aria-hidden />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C4B5FD]">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ai">
                         {m.aiGenerated ? "AI-generated" : "Automated answer (AI unavailable)"}
                       </span>
                       <CopyButton value={m.content} className="ml-auto" />
@@ -167,7 +167,7 @@ export function AiAnalyst({
                           <Link
                             key={id}
                             to={`/app/findings?finding=${id}`}
-                            className="rounded-[3px] border border-ai/40 bg-ai/15 px-1.5 py-0.5 font-mono text-[10px] text-[#C4B5FD] transition-colors hover:bg-ai/25"
+                            className="rounded-[3px] border border-ai/40 bg-ai/15 px-1.5 py-0.5 font-mono text-[10px] text-ai transition-colors hover:bg-ai/25"
                           >
                             {id}
                           </Link>

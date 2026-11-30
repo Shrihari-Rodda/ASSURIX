@@ -497,15 +497,18 @@ def test_connection() -> dict[str, Any]:
             "provider": PROVIDER,
             "model": _LAST_STATUS.get("model_used") or MODEL,
             "latency_ms": round((time.time() - started) * 1000),
+            "checked_at": _LAST_STATUS.get("checked_at"),
             "error": None,
         }
     except Exception as exc:
+        error = _record_error(exc)
         return {
             "ok": False,
             "provider": PROVIDER,
             "model": MODEL,
             "latency_ms": round((time.time() - started) * 1000),
-            "error": _record_error(exc),
+            "checked_at": _LAST_STATUS.get("checked_at"),
+            "error": error,
         }
 
 

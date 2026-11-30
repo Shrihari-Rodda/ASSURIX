@@ -26,6 +26,7 @@ import type {
   CreateScanInput,
   Evidence,
   Finding,
+  AiTestResult,
   HealthStatus,
   NotificationItem,
   PlanAudit,
@@ -62,6 +63,7 @@ export interface AssurixApi {
   readonly mode: "demo" | "backend";
 
   getHealth(): Promise<HealthStatus>;
+  testAi(): Promise<AiTestResult>;
 
   // ---- projects ----
   listProjects(): Promise<ProjectList>;

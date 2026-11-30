@@ -40,11 +40,11 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
       }}
       data-severity={tone ?? undefined}
       onPointerMove={onPointerMove}
-      whileHover={interactive && !reduced ? { y: -4, scale: 1.008 } : undefined}
+      whileHover={interactive && !reduced ? { y: -2 } : undefined}
       transition={{ type: "spring", stiffness: 460, damping: 28, mass: 0.6 }}
       className={cn(
-        "surface-card spotlight rounded-2xl",
-        interactive && "transition-[shadow,border-color] duration-200 hover:shadow-lg hover:border-slate-300 dark:hover:border-hairline cursor-pointer",
+        "surface-card spotlight rounded-[20px]",
+        interactive && "transition-[shadow,border-color] duration-200 hover:shadow-lg hover:border-accent/40 cursor-pointer",
         className,
       )}
       {...rest}

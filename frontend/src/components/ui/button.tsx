@@ -25,21 +25,21 @@ export type ButtonProps = Omit<
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "relative bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 text-white font-medium shadow-[0_4px_16px_rgba(37,99,235,0.35),inset_0_1px_1px_rgba(255,255,255,0.45)] border border-white/25 backdrop-blur-md hover:shadow-[0_6px_22px_rgba(37,99,235,0.45)] hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:shadow-none",
+    "btn-glow text-white font-semibold border-0 active:scale-[0.98] disabled:opacity-50 disabled:shadow-none",
   secondary:
-    "bg-white/80 dark:bg-white/[0.08] text-slate-800 dark:text-slate-100 font-medium border border-slate-200/95 dark:border-white/15 backdrop-blur-xl shadow-[0_2px_10px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] hover:bg-white/95 dark:hover:bg-white/[0.14] hover:border-slate-300 dark:hover:border-white/25 hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)] active:scale-[0.98]",
+    "bg-surface-2/60 text-ink font-medium border border-white/10 hover:bg-surface-2 hover:border-accent/45 active:scale-[0.98]",
   ghost:
-    "bg-transparent text-ink-muted hover:text-ink hover:bg-white/70 dark:hover:bg-white/[0.08] hover:border-slate-200/80 dark:hover:border-white/15 border border-transparent hover:shadow-xs backdrop-blur-md active:scale-[0.98]",
+    "bg-transparent text-ink-muted hover:text-ink hover:bg-surface-2 border border-transparent hover:border-hairline active:scale-[0.98]",
   danger:
-    "bg-red-50/80 dark:bg-red-500/15 text-red-600 dark:text-red-400 font-medium border border-red-200 dark:border-red-500/30 backdrop-blur-md shadow-[0_2px_10px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] hover:bg-red-100/80 dark:hover:bg-red-500/25 active:scale-[0.98]",
+    "bg-critical/10 text-critical font-medium border border-critical/30 hover:bg-critical/15 active:scale-[0.98]",
   ai:
-    "bg-purple-50/80 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 font-medium border border-purple-200 dark:border-purple-500/30 backdrop-blur-md shadow-[0_2px_10px_rgba(168,85,247,0.15),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] hover:bg-purple-100/80 dark:hover:bg-purple-500/25 active:scale-[0.98]",
+    "bg-ai/10 text-ai font-medium border border-ai/30 hover:bg-ai/15 active:scale-[0.98]",
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-2xs gap-1.5 rounded-lg",
-  md: "h-9.5 px-4 text-xs gap-2 rounded-xl",
-  lg: "h-11 px-6 text-sm gap-2.5 rounded-xl",
+  sm: "h-9 px-4 text-2xs gap-1.5 rounded-full",
+  md: "h-10 px-5 text-[13px] gap-2 rounded-full",
+  lg: "h-12 px-7 text-sm gap-2.5 rounded-full",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -69,7 +69,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         "disabled:cursor-not-allowed disabled:opacity-50",
         VARIANTS[variant],
         SIZES[size],
-        iconOnly && (size === "sm" ? "w-8 px-0" : size === "md" ? "w-9.5 px-0" : "w-11 px-0"),
+        iconOnly && (size === "sm" ? "w-9 px-0" : size === "md" ? "w-10 px-0" : "w-12 px-0"),
         className,
       )}
       {...rest}

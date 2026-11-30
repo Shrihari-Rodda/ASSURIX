@@ -30,7 +30,7 @@ export function AiInsight({ scanId }: { scanId: string | null }) {
 
   return (
     <section
-      className="glass-card rounded-2xl p-6 border-t-4 border-t-ai bg-gradient-to-b from-purple-50/40 via-white/85 to-white/95 dark:from-purple-950/20 dark:to-surface-1 border border-purple-200/80 dark:border-purple-900/30 shadow-[0_8px_24px_-4px_rgba(139,92,246,0.12)]"
+      className="workspace-panel p-6 border-t-2 border-t-accent"
       aria-label="Ask AI why"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

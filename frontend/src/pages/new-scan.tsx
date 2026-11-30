@@ -11,7 +11,7 @@ import {
   ArrowLeft, ArrowRight, Play,
 } from "lucide-react";
 import { api, isDemoMode, QUERY_KEYS } from "@/services";
-import { PageHeader, Breadcrumbs } from "@/components/ui/page";
+import { Breadcrumbs, CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Checkbox, type SelectOption } from "@/components/ui/form";
 import { DemoTag, SyntheticTag, Notice } from "@/components/ui/feedback";
@@ -239,7 +239,13 @@ export default function NewScanPage() {
               exit={reduced ? { opacity: 0 } : { opacity: 0, x: -20 }}
               transition={reduced ? reducedTransition : spring.snappy}
             >
-              {stepContent[step]}
+              <CommandStrip items={[
+        { label: "Selected target", value: selectedProject?.name ?? "None", detail: selectedProject?.targetUrl ?? "Choose an authorised project", tone: selectedProject ? "accent" : "medium" },
+        { label: "Profile", value: profile.toUpperCase(), detail: `${modules.length} modules selected`, tone: "muted" },
+        { label: "Safety gate", value: authConfirmed ? "CONFIRMED" : "REQUIRED", detail: "Authorisation must be confirmed before launch", tone: authConfirmed ? "success" : "critical" },
+        { label: "Plan state", value: planQuery.data ? planQuery.data.source.toUpperCase() : "PENDING", detail: planQuery.data ? `${planQuery.data.tests.length} planned tests` : "Plan loads after project selection", tone: "accent" },
+      ]} />
+      {stepContent[step]}
             </motion.div>
           </AnimatePresence>
         </div>

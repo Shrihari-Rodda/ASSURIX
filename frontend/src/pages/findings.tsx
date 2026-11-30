@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { isDemoMode } from "@/services";
 import { useScans, useFindingsForScans } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/table";
 import { SeverityChip, StatusChip } from "@/components/ui/display";
@@ -186,13 +186,19 @@ export default function FindingsPage() {
         }
       />
 
+      <CommandStrip items={[
+        { label: "Visible findings", value: filtered.length, detail: `${findings.length} loaded across scans`, tone: "accent" },
+        { label: "Critical", value: counts.Critical, detail: "Highest severity in current data", tone: counts.Critical > 0 ? "critical" : "success" },
+        { label: "High", value: counts.High, detail: "Prioritise evidence review", tone: counts.High > 0 ? "medium" : "success" },
+        { label: "Scans represented", value: scans.length, detail: scanFilter ? `Filtered to scan ${scanFilter}` : "All loaded scans", tone: "muted" },
+      ]} />
       {/* Filter and search bar */}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ type: "spring" as const, stiffness: 350, damping: 25 }}
-        className="glass-card mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
+        className="product-panel mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
       >
         <div className="flex flex-wrap items-center gap-3">
           <Input
@@ -229,7 +235,7 @@ export default function FindingsPage() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.1 }}
         transition={{ type: "spring" as const, stiffness: 300, damping: 26, delay: 0.08 }}
-        className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2"
+        className="product-panel mx-8 mb-8 rounded-2xl overflow-hidden p-2"
       >
         <DataTable
           data={filtered}

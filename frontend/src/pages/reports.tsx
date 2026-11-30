@@ -15,7 +15,7 @@ import { api, QUERY_KEYS, isDemoMode } from "@/services";
 import {
   useSelectedScan, useScanDecision, useScanFindings, useScanCoverage
 } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
 import { Skeleton, DemoTag, Notice, SyntheticTag } from "@/components/ui/feedback";
@@ -121,6 +121,13 @@ export default function ReportsPage() {
         />
       </div>
 
+      <CommandStrip items={[
+        { label: "Report scan", value: selectedScan?.id ?? "None", detail: selectedScan?.releaseVersion ?? "Select a completed scan", tone: "accent" },
+        { label: "Decision", value: decisionQuery.data?.result?.toUpperCase() ?? "PENDING", detail: "Backend release decision", tone: decisionQuery.data?.result === "approved" ? "success" : decisionQuery.data?.result === "blocked" ? "critical" : "muted" },
+        { label: "Findings", value: findingsQuery.data?.length ?? 0, detail: "Stored findings in report", tone: "muted" },
+        { label: "Coverage", value: coverageQuery.data ? `${coverageQuery.data.executedCount}/${coverageQuery.data.totalControls}` : "—", detail: "Executed controls", tone: "accent" },
+      ]} />
+
       {findingsQuery.isLoading || decisionQuery.isLoading ? (
         <div className="p-8 space-y-4">
           <Skeleton className="h-64" />
@@ -130,7 +137,7 @@ export default function ReportsPage() {
           <Notice tone="warn">No report document available for this scan.</Notice>
         </div>
       ) : (
-        <div className="print-surface glass-card rounded-2xl mx-auto w-full max-w-4xl p-8 space-y-8 my-6 shadow-md">
+        <div className="print-surface product-panel mx-auto w-full max-w-4xl p-8 space-y-8 my-6 shadow-md">
           {/* Report Cover / Header */}
           <div className="border-b-2 border-hairline pb-6">
             <div className="flex items-center justify-between">

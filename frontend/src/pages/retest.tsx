@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { api, QUERY_KEYS } from "@/services";
 import { useScans, useScanDecision, useScanFindings } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
 import { StatusChip, SeverityChip, GateBadge } from "@/components/ui/display";
@@ -116,7 +116,13 @@ export default function RetestPage() {
       />
 
       {/* Selectors Bar */}
-      <div className="glass-card mx-8 my-5 flex flex-wrap items-center justify-between gap-6 rounded-2xl p-5">
+      <CommandStrip items={[
+        { label: "Fixed", value: tally.resolved ?? 0, detail: "Baseline findings resolved", tone: "success" },
+        { label: "Still open", value: tally.persistent ?? 0, detail: "Findings remaining in candidate", tone: "critical" },
+        { label: "New", value: tally.new ?? 0, detail: "First observed in candidate", tone: "medium" },
+        { label: "Candidate decision", value: candidateDecision.data?.result?.toUpperCase() ?? "PENDING", detail: candidateScan ? `Scan ${candidateScan.id}` : "Select completed scans", tone: "accent" },
+      ]} />
+      <div className="product-panel mx-8 my-5 flex flex-wrap items-center justify-between gap-6 rounded-2xl p-5">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="micro-label">Baseline Scan:</span>
@@ -179,7 +185,7 @@ export default function RetestPage() {
                 not_retested: "bg-slate-50/70 border-slate-200/90 text-slate-700 shadow-[0_2px_12px_rgba(100,116,139,0.08)]",
               };
               return (
-                <div key={res} className={cn("glass-card rounded-2xl p-4.5 space-y-1.5 transition-all hover:-translate-y-1", toneStyles[res])}>
+                <div key={res} className={cn("product-panel p-4.5 space-y-1.5 transition-all hover:-translate-y-1", toneStyles[res])}>
                   <span className="micro-label font-bold">{meta.label}</span>
                   <p className="font-display text-3xl font-bold tnum text-ink">{count}</p>
                   <span className="text-[10px] text-ink-muted leading-tight line-clamp-1">{meta.desc}</span>
@@ -189,7 +195,7 @@ export default function RetestPage() {
           </section>
 
           {/* Severity Comparison Bars Chart */}
-          <div className="glass-card rounded-2xl p-6">
+          <div className="product-panel p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-display text-sm font-semibold text-ink">Severity Comparison: Baseline vs Candidate</h3>
               <span className="font-mono text-2xs text-ink-muted">Bar comparison</span>
@@ -204,7 +210,7 @@ export default function RetestPage() {
 
           {/* Retest Narration */}
           {compResult.narration && (
-            <div className="glass-card rounded-2xl p-5 border-t-4 border-t-ai">
+            <div className="product-panel p-5 border-t-4 border-t-ai">
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="micro-label text-ai">Retest narration</span>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
@@ -216,7 +222,7 @@ export default function RetestPage() {
           )}
 
           {/* Differential Findings Table */}
-          <div className="glass-card rounded-2xl overflow-hidden">
+          <div className="product-panel overflow-hidden">
             <div className="border-b border-hairline px-6 py-4 flex items-center justify-between">
               <h3 className="font-display text-sm font-semibold text-ink">Differential Vulnerability Resolution</h3>
               <span className="font-mono text-2xs text-ink-muted">Stable testId matching</span>

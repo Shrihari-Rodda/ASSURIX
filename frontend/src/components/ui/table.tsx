@@ -115,11 +115,11 @@ export function DataTable<T>({
         {page * pageSize + 1}–{Math.min((page + 1) * pageSize, sorted.length)} of {sorted.length}
       </span>
       <div className="flex items-center gap-1">
-        <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => changePage(page - 1)} className="rounded-[3px] p-1.5 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-30">
+        <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => changePage(page - 1)} className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-30">
           <ChevronLeft size={14} aria-hidden />
         </button>
         <span className="px-2 font-mono text-2xs text-ink tnum">{page + 1} / {totalPages}</span>
-        <button type="button" aria-label="Next page" disabled={page >= totalPages - 1} onClick={() => changePage(page + 1)} className="rounded-[3px] p-1.5 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-30">
+        <button type="button" aria-label="Next page" disabled={page >= totalPages - 1} onClick={() => changePage(page + 1)} className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-30">
           <ChevronRight size={14} aria-hidden />
         </button>
       </div>
@@ -140,7 +140,7 @@ export function DataTable<T>({
                     key={c.key}
                     scope="col"
                     aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("whitespace-nowrap px-4 py-2.5 micro-label font-normal", c.align === "right" && "text-right")}
+                    className={cn("whitespace-nowrap px-5 py-3.5 micro-label font-normal", c.align === "right" && "text-right")}
                   >
                     {sortable ? (
                       <button type="button" onClick={() => changeSort(c.key)} className={cn("inline-flex items-center gap-1 hover:text-ink", active && "text-ink")}>
@@ -168,11 +168,11 @@ export function DataTable<T>({
                   tabIndex={clickable ? 0 : undefined}
                   className={cn(
                     "hairline-b transition-colors last:border-b-0",
-                    clickable && "cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none",
+                    clickable && "cursor-pointer hover:bg-white/[0.035] focus-visible:bg-white/[0.05] focus-visible:outline-none",
                   )}
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className={cn("px-4 py-2.5 text-xs text-ink align-middle", c.align === "right" && "text-right tnum", c.className)}>
+                    <td key={c.key} className={cn("px-5 py-3.5 text-[13px] text-ink align-middle", c.align === "right" && "text-right tnum", c.className)}>
                       {c.render(row)}
                     </td>
                   ))}

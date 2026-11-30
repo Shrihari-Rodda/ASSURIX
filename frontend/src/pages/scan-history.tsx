@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { Play } from "lucide-react";
 import { isDemoMode } from "@/services";
 import { useScans, useDecisions } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/table";
 import { ScanStatusChip, GateBadge } from "@/components/ui/display";
@@ -62,12 +62,18 @@ export default function ScanHistoryPage() {
           </>
         }
       />
+      <CommandStrip items={[
+        { label: "Total scans", value: scans.length, detail: "Authorised assessments recorded", tone: "accent" },
+        { label: "Completed", value: completedIds.length, detail: "With deterministic decisions", tone: "success" },
+        { label: "Running", value: scans.filter((s) => s.status === "running").length, detail: "Currently executing", tone: "medium" },
+        { label: "Visible", value: filtered.length, detail: statusFilter ? `Filtered by ${statusFilter}` : "No status filter", tone: "muted" },
+      ]} />
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ type: "spring" as const, stiffness: 350, damping: 25 }}
-        className="glass-card mx-8 my-4 flex flex-wrap items-center gap-3 rounded-2xl p-4"
+        className="product-panel mx-8 my-4 flex flex-wrap items-center gap-3 rounded-2xl p-4"
       >
         <Segmented
           options={STATUS_OPTIONS}
@@ -83,7 +89,7 @@ export default function ScanHistoryPage() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.1 }}
         transition={{ type: "spring" as const, stiffness: 300, damping: 26, delay: 0.08 }}
-        className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2"
+        className="product-panel mx-8 mb-8 rounded-2xl overflow-hidden p-2"
       >
         <DataTable
           data={filtered}

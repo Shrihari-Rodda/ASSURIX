@@ -8,12 +8,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, ChevronRight, AlertCircle, Download } from "lucide-react";
 import { toast } from "sonner";
 import { useSelectedScan, useScanCoverage } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/display";
 import { Skeleton, ErrorPanel, DemoTag, Notice } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/form";
-import { AnimatedNumber } from "@/components/ui/animated-counter";
 import { downloadJson } from "@/utils/download";
 import { CONTROL_CATALOG } from "@/data/catalog";
 import { coverageBreakdown } from "@/services/normalize";
@@ -72,38 +71,12 @@ export default function OwaspApiPage() {
         }
       />
 
-      {/* Denominator Strip */}
-      <section className="px-8 py-5 grid grid-cols-2 md:grid-cols-4 gap-4" aria-label="API Coverage metrics">
-        <div className="glass-card rounded-2xl flex flex-col gap-1.5 p-5 bg-gradient-to-b from-blue-50/70 via-white/80 to-white/95 border-blue-200 dark:border-blue-900/40 shadow-[0_4px_20px_-4px_rgba(59,130,246,0.1),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <span className="micro-label font-bold text-ink-muted">API Controls Executed</span>
-          <span className="font-display text-3xl font-bold tnum text-ink">
-            <AnimatedNumber value={breakdown.executed} /> <span className="text-lg text-ink-muted">/ 10</span>
-          </span>
-          <span className="text-2xs text-ink-muted">Verified by active templates</span>
-        </div>
-        <div className="glass-card rounded-2xl flex flex-col gap-1.5 p-5 bg-gradient-to-b from-sky-50/70 via-white/80 to-white/95 border-sky-200 dark:border-sky-900/40 shadow-[0_4px_20px_-4px_rgba(56,189,248,0.1),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <span className="micro-label font-bold text-ink-muted">Mapped Only</span>
-          <span className="font-display text-3xl font-bold tnum text-ink">
-            <AnimatedNumber value={breakdown.mappedOnly} /> <span className="text-lg text-ink-muted">/ 10</span>
-          </span>
-          <span className="text-2xs text-ink-muted">Pending execution</span>
-        </div>
-        <div className="glass-card rounded-2xl flex flex-col gap-1.5 p-5 bg-gradient-to-b from-amber-50/70 via-white/80 to-white/95 border-amber-200 dark:border-amber-900/40 shadow-[0_4px_20px_-4px_rgba(245,158,11,0.1),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <span className="micro-label font-bold text-ink-muted">Manual Review Required</span>
-          <span className="font-display text-3xl font-bold tnum text-medium">
-            <AnimatedNumber value={breakdown.manualReview} /> <span className="text-lg text-ink-muted">/ 10</span>
-          </span>
-          <span className="text-2xs text-ink-muted">SSRF, 3rd party APIs</span>
-        </div>
-        <div className="glass-card rounded-2xl flex flex-col gap-1.5 p-5 bg-gradient-to-b from-slate-50/70 via-white/80 to-white/95 border-slate-200 dark:border-slate-800 shadow-[0_4px_20px_-4px_rgba(100,116,139,0.1),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <span className="micro-label font-bold text-ink-muted">Not Tested</span>
-          <span className="font-display text-3xl font-bold tnum text-ink-muted">
-            <AnimatedNumber value={breakdown.outOfScope} /> <span className="text-lg text-ink-muted">/ 10</span>
-          </span>
-          <span className="text-2xs text-ink-muted">Out of scope</span>
-        </div>
-      </section>
-
+      <CommandStrip items={[
+        { label: "Executed", value: `${breakdown.executed}/${breakdown.total}`, detail: "API controls with executed tests", tone: "accent" },
+        { label: "Mapped only", value: breakdown.mappedOnly, detail: "Catalogued, not executed", tone: "muted" },
+        { label: "Manual review", value: breakdown.manualReview, detail: "SSRF and third-party API review", tone: "medium" },
+        { label: "Out of scope", value: breakdown.outOfScope, detail: "Not claimed as covered", tone: "critical" },
+      ]} />
       <div className="px-8 py-6 space-y-4">
         <Notice tone="info">
           <p className="font-medium text-ink">API Authorization & Logic Coverage</p>
@@ -133,7 +106,7 @@ export default function OwaspApiPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
                   transition={{ type: "spring" as const, stiffness: 350, damping: 25, delay: (idx % 6) * 0.04 }}
-                  className="glass-card rounded-2xl transition-all overflow-hidden"
+                  className="product-panel transition-all overflow-hidden"
                 >
                   <button
                     type="button"

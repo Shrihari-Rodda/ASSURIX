@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSelectedScan, useScanDecision, useScanFindings, useScanCoverage } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Verdict, StatusChip } from "@/components/ui/display";
 import { Skeleton, DemoTag, Notice } from "@/components/ui/feedback";
@@ -106,13 +106,19 @@ export default function ReleaseGatePage() {
       />
 
       {/* Main Release Gate Hero Banner */}
+      <CommandStrip items={[
+        { label: "Decision", value: decision?.result?.toUpperCase() ?? "PENDING", detail: decision ? "Deterministic policy result" : "Awaiting backend decision", tone: decision?.result === "approved" ? "success" : decision?.result === "blocked" ? "critical" : "accent" },
+        { label: "Blocking findings", value: failedFindings.length, detail: `${criticalCount} critical · ${highCount} high · ${mediumCount} medium`, tone: failedFindings.length > 0 ? "critical" : "success" },
+        { label: "Coverage", value: coverage ? `${coverage.executedCount}/${coverage.totalControls}` : "—", detail: "Executed OWASP controls", tone: "accent" },
+        { label: "Selected scan", value: selectedScan?.id ?? "None", detail: selectedScan?.releaseVersion ?? "No release label", tone: "muted" },
+      ]} />
       <div className="px-8 pt-6 pb-2">
         <motion.section
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ type: "spring" as const, stiffness: 280, damping: 26 }}
-          className="glass-card relative overflow-hidden p-8 border-t-4 border-t-blue-500 bg-gradient-to-b from-blue-50/50 via-white/85 to-white/95 dark:from-blue-950/20 dark:to-surface-1 border border-blue-200/80 dark:border-blue-900/30 shadow-[0_12px_36px_-6px_rgba(59,130,246,0.15),inset_0_1px_0_rgba(255,255,255,0.95)]"
+          className="product-panel relative overflow-hidden p-8 border-t-4 border-t-blue-500 bg-gradient-to-b from-blue-50/50 via-white/85 to-white/95 dark:from-blue-950/20 dark:to-surface-1 border border-blue-200/80 dark:border-blue-900/30 shadow-[0_12px_36px_-6px_rgba(59,130,246,0.15),inset_0_1px_0_rgba(255,255,255,0.95)]"
           aria-label="Authoritative Release Gate Decision"
         >
           <div className="grid gap-8 lg:grid-cols-12 items-center">
@@ -153,7 +159,7 @@ export default function ReleaseGatePage() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ type: "spring" as const, stiffness: 350, damping: 24, delay: 0.05 }}
-                className="glass-card rounded-2xl p-5 space-y-1 border-t-4 border-t-rose-500 bg-gradient-to-b from-rose-50/80 via-white/85 to-white/95 dark:from-rose-950/25 dark:to-surface-1 border border-rose-200/80 dark:border-rose-900/40 shadow-[0_8px_25px_-4px_rgba(244,63,94,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
+                className="product-panel p-5 space-y-1 border-t-4 border-t-rose-500 bg-gradient-to-b from-rose-50/80 via-white/85 to-white/95 dark:from-rose-950/25 dark:to-surface-1 border border-rose-200/80 dark:border-rose-900/40 shadow-[0_8px_25px_-4px_rgba(244,63,94,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
               >
                 <span className="micro-label text-critical font-bold">Critical</span>
                 <p className="font-display text-4xl font-bold text-critical tnum">{criticalCount}</p>
@@ -164,7 +170,7 @@ export default function ReleaseGatePage() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ type: "spring" as const, stiffness: 350, damping: 24, delay: 0.12 }}
-                className="glass-card rounded-2xl p-5 space-y-1 border-t-4 border-t-orange-500 bg-gradient-to-b from-orange-50/80 via-white/85 to-white/95 dark:from-orange-950/25 dark:to-surface-1 border border-orange-200/80 dark:border-orange-900/40 shadow-[0_8px_25px_-4px_rgba(249,115,22,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
+                className="product-panel p-5 space-y-1 border-t-4 border-t-orange-500 bg-gradient-to-b from-orange-50/80 via-white/85 to-white/95 dark:from-orange-950/25 dark:to-surface-1 border border-orange-200/80 dark:border-orange-900/40 shadow-[0_8px_25px_-4px_rgba(249,115,22,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
               >
                 <span className="micro-label text-high font-bold">High</span>
                 <p className="font-display text-4xl font-bold text-high tnum">{highCount}</p>
@@ -175,7 +181,7 @@ export default function ReleaseGatePage() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ type: "spring" as const, stiffness: 350, damping: 24, delay: 0.19 }}
-                className="glass-card rounded-2xl p-5 space-y-1 border-t-4 border-t-amber-400 bg-gradient-to-b from-amber-50/80 via-white/85 to-white/95 dark:from-amber-950/25 dark:to-surface-1 border border-amber-200/80 dark:border-amber-900/40 shadow-[0_8px_25px_-4px_rgba(245,158,11,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
+                className="product-panel p-5 space-y-1 border-t-4 border-t-amber-400 bg-gradient-to-b from-amber-50/80 via-white/85 to-white/95 dark:from-amber-950/25 dark:to-surface-1 border border-amber-200/80 dark:border-amber-900/40 shadow-[0_8px_25px_-4px_rgba(245,158,11,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl"
               >
                 <span className="micro-label text-medium font-bold">Medium</span>
                 <p className="font-display text-4xl font-bold text-medium tnum">{mediumCount}</p>
@@ -199,7 +205,7 @@ export default function ReleaseGatePage() {
         transition={{ type: "spring" as const, stiffness: 280, damping: 26 }}
         className="px-8 py-5 grid gap-6 lg:grid-cols-12"
       >
-        <div className="glass-card lg:col-span-7 p-7 space-y-6 border-t-4 border-t-purple-500 bg-gradient-to-b from-purple-50/40 via-white/85 to-white/95 dark:from-purple-950/25 dark:to-surface-1 border border-purple-200/80 dark:border-purple-900/30 shadow-[0_10px_30px_-5px_rgba(168,85,247,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl">
+        <div className="product-panel lg:col-span-7 p-7 space-y-6 border-t-4 border-t-purple-500 bg-gradient-to-b from-purple-50/40 via-white/85 to-white/95 dark:from-purple-950/25 dark:to-surface-1 border border-purple-200/80 dark:border-purple-900/30 shadow-[0_10px_30px_-5px_rgba(168,85,247,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-hairline pb-4">
             <h3 className="font-display text-base font-semibold text-ink">Decision Rationale & Triggered Rules</h3>
             <span className="font-mono text-2xs text-ink-muted font-semibold">Strict Rule Engine</span>
@@ -253,7 +259,7 @@ export default function ReleaseGatePage() {
         </div>
 
         {/* Mandatory Controls Status */}
-        <div className="glass-card lg:col-span-5 p-7 space-y-6 border-t-4 border-t-emerald-500 bg-gradient-to-b from-emerald-50/40 via-white/85 to-white/95 dark:from-emerald-950/25 dark:to-surface-1 border border-emerald-200/80 dark:border-emerald-900/30 shadow-[0_10px_30px_-5px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl">
+        <div className="product-panel lg:col-span-5 p-7 space-y-6 border-t-4 border-t-emerald-500 bg-gradient-to-b from-emerald-50/40 via-white/85 to-white/95 dark:from-emerald-950/25 dark:to-surface-1 border border-emerald-200/80 dark:border-emerald-900/30 shadow-[0_10px_30px_-5px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-hairline pb-4">
             <h3 className="font-display text-base font-semibold text-ink">Mandatory Control Verification</h3>
             <span className="font-mono text-2xs text-ink-muted font-semibold">Required: PASS</span>

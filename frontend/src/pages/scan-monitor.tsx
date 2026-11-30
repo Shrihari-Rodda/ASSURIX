@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { api, isDemoMode, QUERY_KEYS } from "@/services";
 import { useScan, useScanFindings, useScanLogs, isActive, isFinished } from "@/hooks/use-scans";
-import { PageHeader, Breadcrumbs } from "@/components/ui/page";
+import { Breadcrumbs, CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { ScanStatusChip, Elapsed, SeverityChip } from "@/components/ui/display";
 import { ProgressBar, ErrorPanel, Skeleton, DemoTag, SyntheticTag } from "@/components/ui/feedback";
@@ -126,6 +126,12 @@ export default function ScanMonitorPage() {
         }
       />
 
+      <CommandStrip items={[
+        { label: "Scan state", value: scan?.status?.toUpperCase() ?? "LOADING", detail: running ? "Backend progress is polling" : finished ? "Run has reached a terminal state" : "Awaiting backend state", tone: running ? "accent" : finished ? "success" : "muted" },
+        { label: "Findings so far", value: findings.length, detail: `${failedCount} failed checks recorded`, tone: failedCount > 0 ? "critical" : "success" },
+        { label: "Log lines", value: logs.length, detail: "Redacted engine log stream", tone: "muted" },
+        { label: "Target", value: scan?.baseUrl ?? "—", detail: scan ? `Scan ${scan.id}` : "No scan loaded", tone: "accent" },
+      ]} />
       {scanQuery.isLoading ? (
         <div className="p-8"><Skeleton className="h-60" /></div>
       ) : scanQuery.isError ? (

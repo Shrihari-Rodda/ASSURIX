@@ -29,7 +29,7 @@ export function SeverityChip({ severity, size = "md" }: { severity: Severity; si
   const meta = SEVERITY_META[severity] ?? SEVERITY_META.Info;
   const Icon = meta.icon;
   return (
-    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-[3px] font-mono uppercase tracking-[0.08em]", meta.text, size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-2xs")}>
+    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-full font-mono uppercase tracking-[0.08em]", meta.text, size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-2xs")}>
       <Icon size={size === "sm" ? 11 : 13} aria-hidden />
       {severity}
     </span>
@@ -54,7 +54,7 @@ export function StatusChip({ status, size = "md" }: { status: CoverageStatus | F
   const meta = (status in TEST_EXTRA ? TEST_EXTRA[status as FindingStatus] : undefined) ?? STATUS_META[status as CoverageStatus] ?? STATUS_META.not_tested;
   const Icon = meta.icon;
   return (
-    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-[3px] font-mono uppercase tracking-[0.08em]", meta.text, size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-2xs")}>
+    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-full font-mono uppercase tracking-[0.08em]", meta.text, size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-2xs")}>
       <Icon size={size === "sm" ? 11 : 13} aria-hidden />
       {meta.label}
     </span>
@@ -73,7 +73,7 @@ export function ScanStatusChip({ status }: { status: ScanStatus }) {
   const meta = SCAN_STATUS[status] ?? SCAN_STATUS.queued;
   const Icon = meta.icon;
   return (
-    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-[3px] font-mono uppercase tracking-[0.08em]", meta.text)}>
+    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-2xs uppercase tracking-[0.08em]", meta.text)}>
       <Icon size={12} className={meta.spin ? "animate-spin" : undefined} aria-hidden />
       {meta.label}
     </span>
@@ -106,9 +106,9 @@ export function Verdict({ state, size = "hero", pulse = true }: { state: GateSta
           exit={reduced ? { opacity: 0 } : { scale: 0.94, opacity: 0 }}
           transition={{ type: "spring", stiffness: 450, damping: 22 }}
           className={cn(
-            "verdict-pulse relative inline-flex max-w-full items-center gap-2.5 font-display font-bold uppercase leading-none truncate",
+            "verdict-pulse relative inline-flex max-w-full items-center gap-3 font-display font-semibold uppercase leading-none truncate",
             meta.text,
-            size === "hero" ? "text-2xl sm:text-3xl md:text-4xl tracking-tight" : "text-xl sm:text-2xl tracking-tight",
+            size === "hero" ? "text-4xl sm:text-5xl md:text-6xl tracking-[-0.04em]" : "text-xl sm:text-2xl tracking-tight",
           )}
           data-pulse={pulse && !reduced && (state === "blocked" || state === "approved") ? "true" : undefined}
         >
@@ -119,7 +119,7 @@ export function Verdict({ state, size = "hero", pulse = true }: { state: GateSta
             transition={{ type: "spring", stiffness: 500, damping: 20, delay: 0.05 }}
             className="shrink-0"
           >
-            <Icon size={size === "hero" ? 28 : 22} strokeWidth={2.5} aria-hidden />
+            <Icon size={size === "hero" ? 40 : 22} strokeWidth={2.25} aria-hidden />
           </motion.span>
         </motion.span>
       </AnimatePresence>
@@ -131,7 +131,7 @@ export function GateBadge({ state }: { state: GateState }) {
   const meta = GATE_META[state];
   const Icon = meta.icon;
   return (
-    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1 font-mono text-2xs uppercase tracking-[0.08em]", meta.text)}>
+    <span className={cn("chip-tone inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-2xs uppercase tracking-[0.08em]", meta.text)}>
       <Icon size={12} aria-hidden />
       {meta.word}
     </span>
@@ -175,10 +175,10 @@ export function AnimatedNumber({ value, className }: { value: number; className?
 
 export function SectionHeader({ index, title, hint, actions }: { index: string; title: string; hint?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="relative mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-hairline pb-3">
+    <div className="relative mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-2xs text-ink-muted tnum">{index}</span>
-        <h2 className="font-display text-lg font-medium tracking-[-0.02em] text-ink">{title}</h2>
+        <span className="font-display text-[11px] font-medium uppercase tracking-[0.16em] text-accent">{index}</span>
+        <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">{title}</h2>
         {hint ? <span className="text-2xs text-ink-muted">{hint}</span> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -190,7 +190,7 @@ export function SectionHeader({ index, title, hint, actions }: { index: string; 
 export function RevealTitle({ lines, className, as: Tag = "h1" }: { lines: string[]; className?: string; as?: "h1" | "h2" }) {
   const reduced = useReducedMotion();
   return (
-    <Tag className={cn("font-display font-bold leading-[0.98] tracking-[-0.035em] text-ink", className)}>
+    <Tag className={cn("font-display font-semibold leading-[1.02] tracking-[-0.035em] text-ink", className)}>
       {lines.map((line, i) => (
         <span key={line + i} className="line-mask">
           <motion.span

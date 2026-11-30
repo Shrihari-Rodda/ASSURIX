@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { useSelectedScan, useScanInventory } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/table";
 import { StatusChip } from "@/components/ui/display";
@@ -197,34 +197,14 @@ export default function InventoryPage() {
         }
       />
 
-      {/* Surface metric strip */}
-      <section className="grid grid-cols-2 border-b border-hairline md:grid-cols-4 bg-surface-1/30">
-        <div className="flex flex-col gap-1 border-r border-hairline px-6 py-4">
-          <span className="micro-label">Total Endpoints</span>
-          <span className="font-display text-3xl font-bold tnum text-ink">{inventory.length}</span>
-          <span className="text-2xs text-ink-muted">Active surface</span>
-        </div>
-        <div className="flex flex-col gap-1 border-r border-hairline px-6 py-4">
-          <span className="micro-label">Documented (Spec)</span>
-          <span className="font-display text-3xl font-bold tnum text-accent">{documentedCount}</span>
-          <span className="text-2xs text-ink-muted">In OpenAPI 3.0 catalog</span>
-        </div>
-        <div className="flex flex-col gap-1 border-r border-hairline px-6 py-4">
-          <span className="micro-label">Observed Only (Shadow)</span>
-          <span className="font-display text-3xl font-bold tnum text-critical">{observedOnlyCount}</span>
-          <span className="text-2xs text-critical">Missing from OpenAPI (API9)</span>
-        </div>
-        <div className="flex flex-col gap-1 px-6 py-4">
-          <span className="micro-label">Vulnerable Endpoints</span>
-          <span className="font-display text-3xl font-bold tnum text-high">
-            {inventory.filter((e) => e.linkedFindingIds.length > 0).length}
-          </span>
-          <span className="text-2xs text-ink-muted">Linked to failed checks</span>
-        </div>
-      </section>
-
+      <CommandStrip items={[
+        { label: "Endpoints", value: inventory.length, detail: "Discovered API surface", tone: "accent" },
+        { label: "Documented", value: documentedCount, detail: "Present in specification", tone: "success" },
+        { label: "Observed only", value: observedOnlyCount, detail: "Inventory risk to review", tone: observedOnlyCount > 0 ? "medium" : "success" },
+        { label: "Vulnerable endpoints", value: inventory.filter((e) => e.linkedFindingIds.length > 0).length, detail: "Linked to failed checks", tone: "critical" },
+      ]} />
       {/* Filters */}
-      <div className="glass-card mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
+      <div className="product-panel mx-8 my-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
         <div className="flex flex-wrap items-center gap-3">
           <Input
             value={search}
@@ -260,7 +240,7 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      <div className="glass-card mx-8 mb-8 rounded-2xl overflow-hidden p-2">
+      <div className="product-panel mx-8 mb-8 rounded-2xl overflow-hidden p-2">
         <DataTable
           data={filtered}
           columns={columns}

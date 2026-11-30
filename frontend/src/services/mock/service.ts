@@ -166,7 +166,12 @@ export const mockApi: AssurixApi = {
 
   async getHealth(): Promise<HealthStatus> {
     await latency();
-    return { status: "ok", version: "demo service 1.0.0", aiEnabled: null, source: `demo service — ${SYNTHETIC_FIXTURE}` };
+    return { status: "ok", version: "demo service 1.0.0", aiEnabled: null, aiProvider: null, aiModel: null, aiAvailable: null, aiConfigError: null, aiLastError: null, aiCheckedAt: null, engineAvailable: null, source: `demo service — ${SYNTHETIC_FIXTURE}` };
+  },
+
+  async testAi() {
+    await latency();
+    return { ok: false, provider: null, model: null, error: "Demo mode does not call a live AI provider", checkedAt: new Date().toISOString() };
   },
 
   async listProjects(): Promise<ProjectList> {

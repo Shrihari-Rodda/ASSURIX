@@ -26,6 +26,7 @@ import type {
   DecisionRule,
   Evidence,
   Finding,
+  AiTestResult,
   HealthStatus,
   PlanAudit,
   PlannedTest,
@@ -412,7 +413,8 @@ async function getCoverage(scanId: string): Promise<CoverageReport> {
     if (!o) continue;
     const controlParsed = controlSchema.safeParse(pick(o, "control", "id", "category"));
     if (!controlParsed.success) continue;
-    const info = CONTROL_CATALOG.find((c) => c.id === controlParsed.data)!;
+    const info = CONTROL_CATALOG.find((c) => c.id === controlParsed.data);
+    if (!info) continue;
     const statusParsed = coverageStatusSchema.safeParse(pick(o, "status"));
     const status: CoverageStatus = statusParsed.success ? statusParsed.data : "not_tested";
     const tests = listOf(pick(o, "tests", "testIds", "results")).flatMap((t) => {
@@ -440,7 +442,31 @@ async function getCoverage(scanId: string): Promise<CoverageReport> {
     });
   }
   if (recognised.size === 0) {
-    throw new ContractViolationError("GET /runs/{id}/coverage has no recognisable control rows.");
+    // Coverage rows can drift from the frontend catalog. Rebuild the matrix
+    // from stored findings instead of crashing the overview on an unknown id.
+    for (const info of CONTROL_CATALOG) {
+      const controlFindings = findings.filter((f) => f.control === info.id);
+      if (controlFindings.length === 0) continue;
+      const status: CoverageStatus = controlFindings.some((f) => f.status === "failed")
+        ? "failed"
+        : controlFindings.some((f) => f.status === "passed")
+          ? "passed"
+          : controlFindings.some((f) => f.status === "error")
+            ? "partial"
+            : "not_tested";
+      recognised.set(info.id, {
+        control: info.id,
+        framework: info.framework,
+        name: info.name,
+        status,
+        tests: controlFindings.map((f) => ({ testId: f.testId, status: f.status, endpoint: f.endpoint, findingId: f.id })),
+        reason: "Coverage rebuilt from stored findings because backend coverage rows were not recognisable.",
+        reviewRequired: info.reviewRequired,
+      });
+    }
+  }
+  if (recognised.size === 0) {
+    throw new ContractViolationError("GET /runs/{id}/coverage has no recognisable control rows and no findings to rebuild from.");
   }
   const categories = CONTROL_CATALOG.map(
     (info): CoverageCategory =>
@@ -717,17 +743,37 @@ async function chat(question: string, context: ChatContext, history: ChatMessage
 
 async function getHealth(): Promise<HealthStatus> {
   const raw = camelled(await request<unknown>("/health"));
+  const aiAvailableRaw = raw ? pick(raw, "aiAvailable") : undefined;
   return {
     status: "ok",
     version: raw ? str(pick(raw, "version")) : null,
-    aiEnabled: raw ? pick(raw, "aiEnabled", "ai_enabled") === true : null,
+    aiEnabled: raw ? pick(raw, "aiEnabled") === true : null,
+    aiProvider: raw ? str(pick(raw, "aiProvider")) : null,
+    aiModel: raw ? str(pick(raw, "aiModel", "modelUsed")) : null,
+    aiAvailable: typeof aiAvailableRaw === "boolean" ? aiAvailableRaw : null,
+    aiConfigError: raw ? str(pick(raw, "aiConfigError")) : null,
+    aiLastError: raw ? str(pick(raw, "aiLastError", "error")) : null,
+    aiCheckedAt: raw ? date(pick(raw, "aiCheckedAt", "checkedAt")) : null,
+    engineAvailable: raw ? pick(raw, "engineAvailable") === true : null,
     source: "backend /health",
+  };
+}
+
+async function testAi(): Promise<AiTestResult> {
+  const raw = camelled(await request<unknown>("/ai/test", { method: "POST" }));
+  return {
+    ok: raw ? pick(raw, "ok") === true : false,
+    provider: raw ? str(pick(raw, "provider", "aiProvider")) : null,
+    model: raw ? str(pick(raw, "model", "modelUsed", "aiModel")) : null,
+    error: raw ? str(pick(raw, "error", "aiLastError", "aiConfigError")) : "AI test returned no result",
+    checkedAt: raw ? date(pick(raw, "checkedAt", "aiCheckedAt")) : null,
   };
 }
 
 export const backendApi: AssurixApi = {
   mode: "backend",
   getHealth,
+  testAi,
   listProjects,
   getProject,
   createProject,

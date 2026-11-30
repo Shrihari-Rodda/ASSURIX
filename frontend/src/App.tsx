@@ -11,6 +11,7 @@ import { TooltipRoot } from "@/components/ui/overlay";
 import { PageSkeleton } from "@/components/ui/feedback";
 import AppShell from "@/components/layout/app-shell";
 
+const Landing = lazy(() => import("@/pages/landing"));
 const Overview = lazy(() => import("@/pages/overview"));
 const Projects = lazy(() => import("@/pages/projects"));
 const ScanHistory = lazy(() => import("@/pages/scan-history"));
@@ -43,6 +44,7 @@ export default function App() {
       <TooltipRoot>
         <BrowserRouter>
           <Routes>
+            <Route path="/" element={<Suspense fallback={<Loading />}><Landing /></Suspense>} />
             <Route path="/app" element={<AppShell />}>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<Suspense fallback={<Loading />}><Overview /></Suspense>} />
@@ -62,13 +64,13 @@ export default function App() {
               <Route path="risk-map" element={<Navigate to="../attack-paths" replace />} />
               <Route path="settings" element={<Suspense fallback={<Loading />}><Settings /></Suspense>} />
             </Route>
-            <Route path="*" element={<Navigate to="/app/overview" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
         <Toaster
           position="bottom-right"
           toastOptions={{
-            className: "!rounded-[4px] !border !border-hairline !bg-surface-2 !text-ink !font-sans !text-xs !shadow-[0_12px_32px_rgba(0,0,0,0.5)]",
+            className: "!rounded-[6px] !border !border-hairline !bg-surface-2 !text-ink !font-sans !text-xs !shadow-[0_12px_32px_rgba(0,0,0,0.5)]",
           }}
         />
       </TooltipRoot>

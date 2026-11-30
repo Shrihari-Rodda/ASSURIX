@@ -43,7 +43,7 @@ export function Field({
 }
 
 const inputBase =
-  "h-9.5 w-full rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md px-3.5 text-xs text-ink placeholder:text-ink-muted/70 transition-all shadow-[0_1px_3px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] hover:border-slate-300 dark:hover:border-white/20 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50";
+  "h-10 w-full rounded-full border border-slate-200/90 dark:border-white/10 bg-white/75 dark:bg-white/[0.04] px-4 text-[13px] text-ink placeholder:text-ink-muted/70 transition-colors hover:border-slate-300 dark:hover:border-white/20 hover:bg-white dark:hover:bg-white/[0.07] focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ className, invalid, ...rest }, ref) {
@@ -53,7 +53,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...rest }, ref) {
-    return <textarea ref={ref} className={cn(inputBase, "h-auto min-h-20 py-2 leading-relaxed", className)} {...rest} />;
+    return <textarea ref={ref} className={cn(inputBase, "h-auto min-h-20 rounded-2xl py-3 leading-relaxed", className)} {...rest} />;
   },
 );
 
@@ -101,7 +101,7 @@ export function Select({
         <RSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-surface-2 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
+          className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-surface-2 backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.35)]"
         >
           <RSelect.Viewport className="p-1">
             {options.map((o) => (
@@ -184,7 +184,7 @@ export function Segmented<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <div role="group" aria-label={ariaLabel} className="inline-flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={ariaLabel} className="inline-flex flex-wrap items-center gap-2">
       {options.map((o) => {
         const active = value === o.value;
         return (
@@ -194,10 +194,10 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(active ? null : o.value)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 font-mono text-2xs uppercase tracking-[0.08em] transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-2xs uppercase tracking-[0.08em] transition-colors",
               active
                 ? cn("border-current/40 bg-current/15", o.tone ?? "text-accent")
-                : cn("border-hairline bg-surface-1 text-ink-muted hover:border-[#33435F] hover:text-ink", o.tone && !active && o.tone),
+                : cn("border-hairline bg-transparent text-ink-muted hover:border-accent/40 hover:text-ink", o.tone && !active && o.tone),
             )}
           >
             {o.label}

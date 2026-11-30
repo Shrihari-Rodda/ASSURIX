@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Maximize2, Minus, Plus, RotateCcw, ShieldAlert } from "lucide-react";
 import { api, QUERY_KEYS } from "@/services";
 import { useSelectedScan } from "@/hooks/use-scans";
-import { PageHeader } from "@/components/ui/page";
+import { CommandStrip, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Select, Input } from "@/components/ui/form";
 import { Notice, Skeleton } from "@/components/ui/feedback";
@@ -129,8 +129,14 @@ export default function AttackPathsPage() {
         }
       />
 
+      <CommandStrip items={[
+        { label: "Paths", value: filteredPaths.length, detail: `${payload?.paths.length ?? 0} generated for selected scan`, tone: "accent" },
+        { label: "Nodes", value: nodes.length, detail: selectedPath ? "Filtered to selected path" : "All path nodes visible", tone: "muted" },
+        { label: "Selected path", value: selectedPath?.id ?? "None", detail: selectedPath ? selectedPath.name : "Select a path to inspect evidence", tone: selectedPath ? "success" : "medium" },
+        { label: "Graph zoom", value: `${Math.round(scale * 100)}%`, detail: "Pan, zoom, and inspect nodes", tone: "accent" },
+      ]} />
       <div className="mx-8 my-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="glass-card rounded-2xl p-4">
+        <section className="product-panel p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Select
               value={severity || null}
@@ -224,7 +230,7 @@ export default function AttackPathsPage() {
         </section>
 
         <aside className="flex flex-col gap-4">
-          <section className="glass-card rounded-2xl p-4">
+          <section className="product-panel p-4">
             <h2 className="micro-label mb-3">Attack scenarios</h2>
             <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
               {filteredPaths.map((path) => (
@@ -250,7 +256,7 @@ export default function AttackPathsPage() {
           </section>
 
           {selectedPath && (
-            <section className="glass-card rounded-2xl p-4 text-xs leading-relaxed">
+            <section className="product-panel p-4 text-xs leading-relaxed">
               <h2 className="micro-label mb-2">Path explanation</h2>
               <p className="font-medium text-ink">{selectedPath.name}</p>
               <dl className="mt-3 space-y-2 text-ink-muted">
@@ -286,7 +292,7 @@ export default function AttackPathsPage() {
           )}
 
           {selectedNode && (
-            <section className="glass-card rounded-2xl p-4 text-xs leading-relaxed">
+            <section className="product-panel p-4 text-xs leading-relaxed">
               <h2 className="micro-label mb-2">Selected node</h2>
               <p className="font-medium text-ink">{selectedNode.label}</p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-ink-muted">{selectedNode.kind}{selectedNode.severity ? ` · ${selectedNode.severity}` : ""}</p>

@@ -439,7 +439,22 @@ export interface HealthStatus {
   status: "ok" | "degraded" | "unreachable";
   version: string | null;
   aiEnabled: boolean | null;
+  aiProvider: string | null;
+  aiModel: string | null;
+  aiAvailable: boolean | null;
+  aiConfigError: string | null;
+  aiLastError: string | null;
+  aiCheckedAt: string | null;
+  engineAvailable: boolean | null;
   source: string;
+}
+
+export interface AiTestResult {
+  ok: boolean;
+  provider: string | null;
+  model: string | null;
+  error: string | null;
+  checkedAt: string | null;
 }
 
 /* ---------- inputs ---------- */

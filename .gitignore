@@ -15,6 +15,7 @@ dist/
 .idea/
 *.html
 !frontend/index.html
+!demo_app/frontend/index.html
 *.pdf
 assurix-run-*.html
 assurix-run-*.pdf
